@@ -22,8 +22,20 @@ export async function registerNotificationServiceWorker(): Promise<ServiceWorker
     return null;
   }
   try {
-    swRegistration = await navigator.serviceWorker.register('/sw.js');
-    return swRegistration;
+    const existing = await navigator.serviceWorker.getRegistration();
+    if (existing) {
+      swRegistration = existing;
+      return existing;
+    }
+    const readyReg = await Promise.race<ServiceWorkerRegistration | null>([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+    ]);
+    if (readyReg) {
+      swRegistration = readyReg;
+      return readyReg;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -100,7 +112,7 @@ export async function dispatchSystemNotification(options: {
   try {
     const reg =
       swRegistration ||
-      (navigator.serviceWorker ? await navigator.serviceWorker.getRegistration('/sw.js') : null);
+      (navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null);
     if (reg && typeof reg.showNotification === 'function') {
       await reg.showNotification(options.title, notifOptions);
       return true;

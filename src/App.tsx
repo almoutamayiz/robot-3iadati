@@ -32,6 +32,7 @@ import {
 } from './components/ClinicWorkspaceSheet';
 import { ChatHistorySheet, ChatTranscriptContent } from './components/ChatHistorySheet';
 import { NotificationsSheet } from './components/NotificationsSheet';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import {
   calculatePatientAge,
   fetchClinicById,
@@ -1548,8 +1549,8 @@ export default function App() {
 
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-[#f5fbf8] text-slate-900 overflow-hidden">
-      {/* Compact 3-Zone Top App Bar (<= 56px) */}
-      <header className="relative z-30 h-14 px-3 sm:px-5 bg-white/90 backdrop-blur-md border-b border-emerald-100/90 flex items-center justify-between gap-2 shrink-0">
+      {/* Compact 3-Zone Top App Bar (<= 56px + safe-area top for standalone fullscreen) */}
+      <header className="relative z-30 min-h-14 pt-[env(safe-area-inset-top)] px-3 sm:px-5 bg-white/90 backdrop-blur-md border-b border-emerald-100/90 flex items-center justify-between gap-2 shrink-0">
         {/* Zone 1: Platform Account & Clinic Image / Switcher */}
         <button
           type="button"
@@ -1607,8 +1608,9 @@ export default function App() {
           )}
         </div>
 
-        {/* Zone 3: Quick Triggers (Notifications + Clinic Workspace + Robot Studio) */}
+        {/* Zone 3: Quick Triggers (PWA Install + Notifications + Clinic Workspace + Robot Studio) */}
         <div className="flex items-center gap-1 shrink-0">
+          <PWAInstallButton />
           <button
             type="button"
             onClick={() => setNotifSheetOpen(true)}
@@ -2134,7 +2136,18 @@ export default function App() {
         nurseSendError={nurseSendError}
         onTriggerAction={handleTriggerAction}
         onClearAi={() => setMessages([])}
+        inputText={inputText}
+        onChangeInputText={setInputText}
+        onSendText={dispatchDoctorInput}
+        isThinking={isThinking}
+        isSendingToNurse={isSendingToNurse}
+        isListening={isListening}
+        onToggleVoice={toggleVoiceListening}
+        quickNurseMessages={QUICK_NURSE_MESSAGES}
+        onSendQuickNurseMessage={(qText) => handleSendTeamMessage(qText)}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

@@ -7,6 +7,9 @@ import {
   ChevronUp,
   ExternalLink,
   MessageSquare,
+  Mic,
+  MicOff,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
@@ -302,6 +305,15 @@ interface ChatHistorySheetProps {
   nurseSendError?: string | null;
   onTriggerAction: (actionType: string, actionTarget?: string | null) => void;
   onClearAi: () => void;
+  inputText: string;
+  onChangeInputText: (val: string) => void;
+  onSendText: (text: string) => void;
+  isThinking?: boolean;
+  isSendingToNurse?: boolean;
+  isListening?: boolean;
+  onToggleVoice?: () => void;
+  quickNurseMessages?: readonly string[];
+  onSendQuickNurseMessage?: (text: string) => void;
 }
 
 export const ChatHistorySheet: React.FC<ChatHistorySheetProps> = ({
@@ -315,8 +327,25 @@ export const ChatHistorySheet: React.FC<ChatHistorySheetProps> = ({
   nurseSendError,
   onTriggerAction,
   onClearAi,
+  inputText,
+  onChangeInputText,
+  onSendText,
+  isThinking = false,
+  isSendingToNurse = false,
+  isListening = false,
+  onToggleVoice,
+  quickNurseMessages = [],
+  onSendQuickNurseMessage,
 }) => {
   if (!open) return null;
+
+  const isBusy = isThinking || isSendingToNurse;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputText.trim() || isBusy) return;
+    onSendText(inputText);
+  };
 
   return (
     <div
@@ -324,13 +353,13 @@ export const ChatHistorySheet: React.FC<ChatHistorySheetProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-t-3xl bg-white shadow-2xl border border-emerald-100 max-h-[82vh] flex flex-col overflow-hidden"
+        className="w-full max-w-xl rounded-t-3xl bg-white shadow-2xl border border-emerald-100 max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pt-3 pb-1 flex justify-center">
+        <div className="pt-3 pb-1 flex justify-center shrink-0">
           <div className="w-10 h-1.5 rounded-full bg-slate-300" />
         </div>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 shrink-0">
           <h2 className="text-base font-bold text-slate-900">المحادثة</h2>
           <button
             type="button"
@@ -355,6 +384,68 @@ export const ChatHistorySheet: React.FC<ChatHistorySheetProps> = ({
             }}
             onClearAi={onClearAi}
           />
+        </div>
+
+        {/* Bottom Writing / Composer Bar inside Conversation Sheet */}
+        <div className="border-t border-emerald-100/90 bg-white px-4 pt-2.5 pb-safe shrink-0 space-y-2">
+          {chatMode === 'nurse' && quickNurseMessages.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto clean-scroll py-0.5">
+              {quickNurseMessages.map((quickText) => (
+                <button
+                  key={quickText}
+                  type="button"
+                  disabled={isSendingToNurse}
+                  onClick={() => onSendQuickNurseMessage?.(quickText)}
+                  className="min-h-[30px] px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 whitespace-nowrap transition-colors disabled:opacity-50"
+                >
+                  {quickText}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="flex items-center gap-2">
+            <div className="flex-1 flex items-center bg-slate-100/90 border border-slate-200/80 rounded-2xl pr-3.5 pl-1.5 focus-within:bg-white focus-within:border-emerald-500 transition-colors">
+              <input
+                type="text"
+                value={inputText}
+                onChange={(e) => onChangeInputText(e.target.value)}
+                placeholder={
+                  chatMode === 'nurse'
+                    ? 'اكتب رسالة مباشرة إلى الممرض...'
+                    : isListening
+                      ? 'جاري الاستماع لصوتك يا دكتور...'
+                      : 'اسأل الذكاء الاصطناعي عن الطب، الجينات، الأدوية...'
+                }
+                disabled={isBusy}
+                className="w-full min-h-[44px] bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={isBusy || !inputText.trim()}
+                className="min-h-[38px] min-w-[38px] rounded-xl bg-emerald-600 text-white flex items-center justify-center hover:bg-emerald-700 disabled:opacity-40 shrink-0"
+                aria-label="إرسال"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+
+            {chatMode === 'ai' && onToggleVoice && (
+              <button
+                type="button"
+                onClick={onToggleVoice}
+                disabled={isThinking}
+                className={`min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center transition-all shrink-0 shadow-xs ${
+                  isListening
+                    ? 'bg-red-500 text-white'
+                    : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                } disabled:opacity-50`}
+                aria-label={isListening ? 'إيقاف الاستماع' : 'تحدث مع الروبوت الذكي'}
+              >
+                {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+              </button>
+            )}
+          </form>
         </div>
       </div>
     </div>
