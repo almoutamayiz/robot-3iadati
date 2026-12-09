@@ -17,11 +17,11 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-emerald-700 transition-colors shrink-0"
+        className="min-h-[40px] px-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 active:scale-[0.97] transition-all shrink-0"
         aria-label="تثبيت التطبيق"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
-        <span className="whitespace-nowrap">تثبيت التطبيق</span>
+        <span className="whitespace-nowrap">تثبيت</span>
       </button>
     );
   }
@@ -95,9 +95,9 @@ export const OfflineIndicator: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+    <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-md whitespace-nowrap">
       <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-      <span>وضع عدم الاتصال — يتم استخدام البيانات المخزنة</span>
+      <span>وضع عدم الاتصال</span>
     </div>
   );
 };

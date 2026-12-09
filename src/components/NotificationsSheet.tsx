@@ -50,7 +50,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
 
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
           <div>
-            <h2 className="text-base font-bold text-slate-900">مركز الإشعارات والتنبيهات</h2>
+            <h2 className="text-base font-bold text-slate-900">الإشعارات</h2>
             <p className="text-xs text-slate-500 mt-0.5">{statusText}</p>
           </div>
           <button
@@ -93,7 +93,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                       : 'تفعيل إشعارات العيادة'}
                 </p>
                 <p className="text-xs text-slate-500">
-                  تنبيهات فورية لوصول المرضى، طول الانتظار، ورسائل الاستقبال.
+                  تنبيهات وصول المرضى ورسائل الاستقبال.
                 </p>
               </div>
             </div>
@@ -103,9 +103,9 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                 <button
                   type="button"
                   onClick={onRequestPermission}
-                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors whitespace-nowrap"
+                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 active:scale-[0.98] transition-all whitespace-nowrap"
                 >
-                  طلب إذن الإشعارات الآن
+                  تفعيل الإشعارات
                 </button>
               )}
 
@@ -113,10 +113,10 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                 type="button"
                 onClick={onTestNotification}
                 disabled={permission !== 'granted'}
-                className="flex-1 min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold hover:bg-slate-100 disabled:opacity-45 flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="flex-1 min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold hover:bg-slate-100 active:scale-[0.98] disabled:opacity-45 flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>إطلاق إشعار تجريبي</span>
+                <span>تجربة</span>
               </button>
             </div>
 

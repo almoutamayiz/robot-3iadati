@@ -34,6 +34,7 @@ import { ChatHistorySheet, ChatTranscriptContent } from './components/ChatHistor
 import { NotificationsSheet } from './components/NotificationsSheet';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import {
+  buildAiAuthHeaders,
   calculatePatientAge,
   fetchClinicById,
   fetchClinicSnapshot,
@@ -72,6 +73,7 @@ import {
   writeLocalAiConfig,
   type AiAssistantConfig,
 } from './lib/aiSettings';
+import { runLocalFreeRobotEngine } from './lib/localRobotEngine';
 import {
   dispatchSystemNotification,
   getNotificationPermissionState,
@@ -128,12 +130,12 @@ function readSavedSession(): SavedSession | null {
     if (
       parsed.clinicId &&
       parsed.isAuthenticated === true &&
-      parsed.role === 'doctor' &&
+      (parsed.role === 'doctor' || parsed.role === 'super_admin') &&
       parsed.accountEmail
     ) {
       return {
         clinicId: parsed.clinicId,
-        role: 'doctor',
+        role: parsed.role,
         isAuthenticated: true,
         accountEmail: parsed.accountEmail,
         accountName: parsed.accountName,
@@ -209,6 +211,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [accountName, setAccountName] = useState<string | null>(null);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
+  const [clinicSessionToken, setClinicSessionToken] = useState<string | null>(null);
   const [clinic, setClinic] = useState<ClinicRecord | null>(null);
   const [role, setRole] = useState<ClinicRole>('doctor');
   const [prefs, setPrefs] = useState<RobotPreferences>(DEFAULT_ROBOT_PREFERENCES);
@@ -254,7 +257,7 @@ export default function App() {
   const [liveTranscript, setLiveTranscript] = useState('');
   const [inputText, setInputText] = useState('');
   const [bubbleText, setBubbleText] = useState<string>(
-    'أهلاً دكتور! اختر تبويب الممرض لإرسال رسالة مباشرة، أو تبويب الروبوت الذكي للاستشارات الطبية والمصادر.'
+    'أهلاً دكتور، اختر الممرض أو المساعد الذكي للبدء.'
   );
   const [bubbleDetails, setBubbleDetails] = useState<string | null>(null);
   const [bubbleSources, setBubbleSources] = useState<MedicalSourceLink[]>([]);
@@ -578,23 +581,21 @@ export default function App() {
       const allErrors = [...snapshot.errors, ...(remotePrefsRes.error ? [remotePrefsRes.error] : [])];
 
       if (allErrors.length > 0 && waitCount === 0 && patCount === 0) {
-        setBubbleText(
-          `تم الدخول إلى ${name}، لكن قاعدة البيانات منعت قراءة الجداول (صلاحيات القراءة غير مفعلة بعد).`
-        );
+        setBubbleText(`تعذر قراءة جداول ${name} من قاعدة البيانات.`);
         setBubbleIsAlert(true);
-        setBubbleAction({ type: 'open_overview', target: '', label: 'فحص تفاصيل الربط' });
+        setBubbleAction({ type: 'open_overview', target: '', label: 'فحص الربط' });
         setBubbleSuggestions([]);
       } else {
         setBubbleText(
-          waitCount > 0 || patCount > 0
-            ? `أهلاً دكتور في ${name}. بصفتي ممرضك في عيادتي، لدينا ${toWesternDigits(waitCount)} في الانتظار والمواعيد و${toWesternDigits(patCount)} ملف مريض جاهز.`
-            : `أهلاً دكتور في ${name}. أنا ممرضك الذكي في عيادتي، جاهز لأي ملف مريض أو دواء أو تنسيق.`
+          waitCount > 0
+            ? `أهلاً دكتور، لديك ${toWesternDigits(waitCount)} في قائمة الانتظار.`
+            : `أهلاً دكتور في ${name}، جاهز لمساعدتك.`
         );
         setBubbleAction(
-          waitCount > 0 ? { type: 'open_queue', target: '', label: 'النظر لقاعة الانتظار' } : null
+          waitCount > 0 ? { type: 'open_queue', target: '', label: 'قاعة الانتظار' } : null
         );
         setBubbleSuggestions(
-          patCount > 0 ? [{ type: 'open_patients', target: '', label: 'ملفات المرضى' }] : []
+          patCount > 0 ? [{ type: 'open_patients', target: '', label: 'المرضى' }] : []
         );
         setBubbleIsAlert(false);
       }
@@ -613,14 +614,15 @@ export default function App() {
       if (cancelled) return;
       setAuthUser(currentUser);
 
-      // Case A: Authenticated Supabase Auth Doctor
+      // Case A: Authenticated Supabase Auth Doctor or Super Admin
       if (currentUser) {
         const resolved = await resolveClinicForAuthUser(currentUser);
         if (cancelled) return;
-        if (resolved.detectedRole !== 'doctor') {
+        if (resolved.detectedRole === 'receptionist') {
           await supabase.auth.signOut().catch(() => undefined);
         } else {
-          // Always prioritize the clinic that actually has data (clinic_1 or clinic with patients)
+          const effectiveRole: ClinicRole =
+            resolved.detectedRole === 'super_admin' ? 'super_admin' : 'doctor';
           const chosen =
             (saved?.clinicId === 'clinic_1' && resolved.clinics.find((c) => c.id === 'clinic_1')) ||
             resolved.primaryClinic ||
@@ -629,23 +631,26 @@ export default function App() {
 
           if (chosen) {
             setClinic(chosen);
-            setRole('doctor');
+            setRole(effectiveRole);
             setIsAuthenticatedSession(true);
             setAccountEmail(currentUser.email || chosen.email || null);
             setAccountName(
               chosen.doctor_name || String(currentUser.user_metadata?.full_name || 'الطبيب')
             );
             setSessionUserId(currentUser.id);
-            await loadClinicContext(chosen, 'doctor', currentUser.id);
+            await loadClinicContext(chosen, effectiveRole, currentUser.id);
             return;
           }
         }
       }
 
-      // Case B: Restored Authenticated Doctor Session (verified previously with email & password)
-      if (saved?.clinicId && saved.isAuthenticated && saved.role === 'doctor') {
+      // Case B: Restored Authenticated Doctor / Super Admin Session
+      if (
+        saved?.clinicId &&
+        saved.isAuthenticated &&
+        (saved.role === 'doctor' || saved.role === 'super_admin')
+      ) {
         let clinicIdToRestore = saved.clinicId;
-        // If saved clinic was an empty clinic and doctor is ghouila681, auto-upgrade to clinic_1!
         if (saved.accountEmail?.toLowerCase() === 'ghouila681@gmail.com' && clinicIdToRestore !== 'clinic_1') {
           clinicIdToRestore = 'clinic_1';
         }
@@ -659,13 +664,13 @@ export default function App() {
             restoredClinic.email.toLowerCase() === saved.accountEmail.toLowerCase());
         if (restoredClinic && emailMatches) {
           setClinic(restoredClinic);
-          setRole('doctor');
+          setRole(saved.role);
           setIsAuthenticatedSession(true);
           setAccountEmail(saved.accountEmail || restoredClinic.email || null);
           setAccountName(saved.accountName || restoredClinic.doctor_name || null);
           const uid = saved.userIdForPrefs || restoredClinic.owner_user_id || restoredClinic.id;
           setSessionUserId(uid);
-          await loadClinicContext(restoredClinic, 'doctor', uid);
+          await loadClinicContext(restoredClinic, saved.role, uid);
           return;
         }
         writeSavedSession(null);
@@ -680,7 +685,7 @@ export default function App() {
       setSessionUserId(null);
       setPrefs(readLocalUserRobotPrefs('doctor_guest'));
       setAiConfig(readLocalAiConfig('default'));
-      setBubbleText('مرحباً دكتور! يرجى تسجيل الدخول بالبريد الإلكتروني وكلمة المرور أولاً.');
+      setBubbleText('سجّل الدخول بحساب الطبيب للوصول لعيادتك.');
       setBubbleAction(null);
       setBubbleSuggestions([]);
       setConnectOpen(true);
@@ -849,6 +854,7 @@ export default function App() {
     accountEmail: string;
     accountName: string;
     userIdForPrefs: string;
+    sessionToken?: string | null;
   }) => {
     setAuthUser(params.authUser);
     setClinic(params.clinic);
@@ -857,6 +863,7 @@ export default function App() {
     setAccountEmail(params.accountEmail);
     setAccountName(params.accountName);
     setSessionUserId(params.userIdForPrefs);
+    setClinicSessionToken(params.sessionToken || null);
     setActivePatient(null);
 
     writeSavedSession({
@@ -896,6 +903,7 @@ export default function App() {
     setAccountEmail(null);
     setAccountName(null);
     setSessionUserId(null);
+    setClinicSessionToken(null);
     setDoctorProfile(null);
     setUserProfile(null);
     setSchedules([]);
@@ -917,7 +925,7 @@ export default function App() {
     setClinic(null);
     setBubbleAction(null);
     setBubbleSuggestions([]);
-    setBubbleText('تم تسجيل الخروج. أدخل البريد الإلكتروني وكلمة المرور للطبيب للدخول مجدداً.');
+    setBubbleText('تم تسجيل الخروج.');
     setConnectOpen(true);
   };
 
@@ -961,11 +969,11 @@ export default function App() {
           const exists = prev.some((m) => String(m.id) === String(res.data!.id));
           return exists ? prev : [...prev, res.data!];
         });
-        setBubbleText(`جاري توصيل رسالتك إلى الممرض: «${clean}»`);
+        setBubbleText(`جاري التوصيل: «${clean}»`);
         setBubbleAction(null);
         setBubbleSuggestions([]);
         await robotRef.current?.deliverToNurse();
-        setBubbleText(`تم تسليم رسالتك إلى واجهة الممرض: «${clean}»`);
+        setBubbleText(`وصلت للممرض: «${clean}»`);
         return { success: true };
       }
 
@@ -1075,10 +1083,16 @@ export default function App() {
       const pastApts = appointments.filter((a) => isPastAppointment(a, todayDate));
 
       try {
+        const authHeaders = await buildAiAuthHeaders(clinic.id, clinicSessionToken);
         const res = await fetch('/api/ai/robot', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+          },
+          cache: 'no-store',
           body: JSON.stringify({
+            clinicId: clinic.id,
             message: text,
             history: messages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
             model: aiConfig.model,
@@ -1172,9 +1186,36 @@ export default function App() {
           }),
         });
 
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'تعذر الاتصال بالمساعد الذكي');
+        let data = (await res.json().catch(() => ({}))) as Record<string, any>;
+
+        // Automatic fallback to Free Local Engine when restricted (401/403), missing keys, or exhausted pool
+        if (!res.ok || data.fallbackToLocal === true) {
+          const shouldUseLocal =
+            data.fallbackToLocal === true ||
+            res.status === 401 ||
+            res.status === 403 ||
+            res.status === 429 ||
+            res.status === 503;
+
+          if (!shouldUseLocal) {
+            throw new Error(String(data.error || 'تعذر الاتصال بالمساعد الذكي'));
+          }
+
+          const localOut = await runLocalFreeRobotEngine({
+            message: text,
+            clinic,
+            waitingList,
+            appointments,
+            patients,
+            activePatient,
+            clinicalVisits,
+            recentPrescriptions,
+            restrictionReason: typeof data.errorCode === 'string' ? data.errorCode : null,
+          });
+          data = {
+            ...localOut,
+            robotAction: localOut.suggestedActions.length > 0 ? 'scan' : 'nod',
+          };
         }
 
         const replyText = String(data.reply || 'تم استلام طلبك بنجاح.');
@@ -1257,14 +1298,50 @@ export default function App() {
         window.setTimeout(() => {
           setRobotState((curr) => (curr === nextState && !isAlert ? 'idle' : curr));
         }, 4500);
-      } catch (err) {
-        const errMsg =
-          err instanceof Error ? err.message : 'حدث خطأ أثناء معالجة طلبك.';
+      } catch {
+        const localOut = await runLocalFreeRobotEngine({
+          message: text,
+          clinic,
+          waitingList,
+          appointments,
+          patients,
+          activePatient,
+          clinicalVisits,
+          recentPrescriptions,
+          restrictionReason: null,
+        });
+        const fallbackMsg: ChatMessage = {
+          id: `a_${Date.now()}`,
+          role: 'assistant',
+          text: localOut.reply,
+          timestamp: formatAlgiersTime(new Date().toISOString()),
+          details: localOut.details,
+          sources: [],
+          modelUsed: localOut.modelUsed,
+          actionType: localOut.actionType,
+          actionTarget: localOut.actionTarget,
+          actionLabel: localOut.actionLabel,
+          suggestedActions: localOut.suggestedActions,
+          isAlert: false,
+        };
+        setMessages((prev) => [...prev, fallbackMsg]);
+        setBubbleText(localOut.reply);
+        setBubbleDetails(localOut.details);
+        setBubbleSources([]);
+        setBubbleDetailsOpen(false);
+        setBubbleIsAlert(false);
+        setBubbleAction(
+          localOut.actionType && localOut.actionType !== 'none' && localOut.actionLabel
+            ? {
+                type: localOut.actionType,
+                target: localOut.actionTarget,
+                label: localOut.actionLabel,
+              }
+            : null
+        );
+        setBubbleSuggestions(localOut.suggestedActions);
         setIsThinking(false);
-        setRobotState('alert');
-        setBubbleText(errMsg);
-        setBubbleIsAlert(true);
-        robotRef.current?.play('shrug');
+        setRobotState(localOut.robotState);
       }
     },
     [
@@ -1273,6 +1350,7 @@ export default function App() {
       appointments,
       clinic,
       clinicMessages,
+      clinicSessionToken,
       clinicalVisits,
       handleSendTeamMessage,
       isAuthenticatedSession,
@@ -1334,10 +1412,16 @@ export default function App() {
         reader.onloadend = async () => {
           const base64 = String(reader.result || '').split(',')[1] || '';
           try {
+            const authHeaders = await buildAiAuthHeaders(clinic?.id, clinicSessionToken);
             const res = await fetch('/api/ai/transcribe', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...authHeaders,
+              },
+              cache: 'no-store',
               body: JSON.stringify({
+                clinicId: clinic?.id,
                 audioBase64: base64,
                 mimeType: blob.type || 'audio/webm',
                 operationMode: aiConfig.operationMode,
@@ -1367,7 +1451,7 @@ export default function App() {
       setRobotState('alert');
       setBubbleText('يرجى السماح بالوصول إلى الميكروفون للتحدث صوتياً.');
     }
-  }, [aiConfig.operationMode, sendMessage]);
+  }, [aiConfig.operationMode, clinic?.id, clinicSessionToken, sendMessage]);
 
   const toggleVoiceListening = useCallback(() => {
     if (isListening) {
@@ -1454,7 +1538,7 @@ export default function App() {
   const handleRobotTap = () => {
     if (!isAuthenticatedSession || !clinic) {
       robotRef.current?.play('wave');
-      setBubbleText('مرحباً دكتور! يرجى تسجيل الدخول بالبريد الإلكتروني وكلمة المرور للوصول لعيادتك.');
+      setBubbleText('سجّل الدخول بحساب الطبيب للبدء.');
       setConnectOpen(true);
       return;
     }
@@ -1474,36 +1558,26 @@ export default function App() {
       {
         state: 'happy',
         action: 'smile',
-        text: `تحت أمرك ${role === 'doctor' ? 'دكتور' : 'بك'}! ${
+        text:
           waitingList.length > 0
-            ? `لدينا الآن ${toWesternDigits(waitingList.length)} مرضى في قاعة الانتظار بعيادتي.`
-            : 'قاعة الانتظار هادئة ومرتبة الآن.'
-        }`,
+            ? `لدينا ${toWesternDigits(waitingList.length)} في قائمة الانتظار.`
+            : 'قاعة الانتظار هادئة الآن.',
         suggested:
           waitingList.length > 0
-            ? { type: 'open_queue', target: '', label: 'النظر لقاعة الانتظار' }
+            ? { type: 'open_queue', target: '', label: 'الانتظار' }
             : undefined,
       },
       {
         state: 'attention',
         action: 'scan',
-        text: 'أنا ممرضك الذكي في عيادتي، اسألني عن ملف أي مريض أو دور الانتظار.',
-        suggested: { type: 'open_patients', target: '', label: 'ملفات المرضى' },
-      },
-      {
-        state: 'happy',
-        action: 'love',
-        text: `سعيد بالعمل معك داخل ${getClinicDisplayName(clinic)} لتسهيل متابعة المرضى.`,
-        suggested:
-          patients.length > 0
-            ? { type: 'open_patients', target: '', label: 'ملفات المرضى' }
-            : undefined,
+        text: 'جاهز لأي استشارة طبية أو ملف مريض.',
+        suggested: { type: 'open_patients', target: '', label: 'المرضى' },
       },
       {
         state: 'attention',
         action: 'wink',
-        text: 'أتابع قائمة الانتظار ورسائل الاستقبال لحظياً؛ أخبرني إن أردت مراسلة الممرض.',
-        suggested: { type: 'open_messages', target: '', label: 'رسائل الاستقبال' },
+        text: 'يمكنك مراسلة الممرض مباشرة من الأسفل.',
+        suggested: { type: 'open_messages', target: '', label: 'المحادثة' },
       },
     ];
     const pick = reactions[Math.floor(Math.random() * reactions.length)];
@@ -1549,26 +1623,26 @@ export default function App() {
 
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-[#f5fbf8] text-slate-900 overflow-hidden">
-      {/* Compact 3-Zone Top App Bar (<= 56px + safe-area top for standalone fullscreen) */}
-      <header className="relative z-30 min-h-14 pt-[env(safe-area-inset-top)] px-3 sm:px-5 bg-white/90 backdrop-blur-md border-b border-emerald-100/90 flex items-center justify-between gap-2 shrink-0">
-        {/* Zone 1: Platform Account & Clinic Image / Switcher */}
+      {/* Clean Native Top App Bar */}
+      <header className="relative z-30 min-h-14 pt-[env(safe-area-inset-top)] px-3 sm:px-5 bg-white/92 backdrop-blur-lg border-b border-emerald-100/80 flex items-center justify-between gap-2 shrink-0">
+        {/* Zone 1: Clinic / Doctor Account */}
         <button
           type="button"
           onClick={() => setConnectOpen(true)}
-          className="min-h-[44px] px-2 rounded-xl flex items-center gap-2.5 hover:bg-slate-100/80 transition-colors min-w-0 max-w-[52%]"
+          className="min-h-[44px] px-1.5 rounded-xl flex items-center gap-2.5 hover:bg-slate-100/70 active:scale-[0.98] transition-all min-w-0 max-w-[56%]"
         >
           {isAuthenticatedSession && clinicImageUrl && !clinicImgFailed ? (
             <img
               src={clinicImageUrl}
               alt={getClinicDisplayName(clinic)}
               onError={() => setClinicImgFailed(true)}
-              className="w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-xs shrink-0"
+              className="w-9 h-9 rounded-xl object-cover border border-emerald-100 shrink-0"
             />
           ) : (
             <span
               className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
                 isAuthenticatedSession
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700'
                   : 'bg-amber-50 border-amber-200 text-amber-700'
               }`}
             >
@@ -1576,45 +1650,41 @@ export default function App() {
             </span>
           )}
           <span className="text-right min-w-0">
-            <span className="block text-sm font-bold text-slate-900 truncate">
-              {isAuthenticatedSession ? getClinicDisplayName(clinic) : 'تسجيل دخول الطبيب'}
+            <span className="block text-[13.5px] font-bold text-slate-900 truncate">
+              {isAuthenticatedSession ? getClinicDisplayName(clinic) : 'دخول الطبيب'}
             </span>
             <span className="block text-[11px] text-slate-500 truncate">
               {isAuthenticatedSession
-                ? `الطبيب · ${accountEmail || ''}`
-                : 'دخول بحساب عيادتي'}
+                ? accountName || 'الطبيب'
+                : 'حساب عيادتي'}
             </span>
           </span>
         </button>
 
-        {/* Zone 2: Active Patient (if selected) or Clean Title */}
+        {/* Zone 2: Active Patient Indicator (only when selected) */}
         <div className="hidden sm:flex items-center justify-center min-w-0">
-          {activePatient ? (
+          {activePatient && (
             <button
               type="button"
               onClick={() => {
                 setWorkspaceTab('patients');
                 setWorkspaceOpen(true);
               }}
-              className="min-h-[36px] px-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs font-semibold text-emerald-800 flex items-center gap-1.5 truncate max-w-[240px]"
+              className="min-h-[36px] px-3 rounded-xl bg-emerald-50/90 border border-emerald-200/80 text-xs font-semibold text-emerald-800 flex items-center gap-1.5 truncate max-w-[220px] active:scale-[0.98] transition-transform"
             >
               <Stethoscope className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{getPatientDisplayName(activePatient)}</span>
             </button>
-          ) : (
-            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
-              عيادة المساعد الذكي
-            </span>
           )}
         </div>
 
-        {/* Zone 3: Quick Triggers (PWA Install + Notifications + Clinic Workspace + Robot Studio) */}
+        {/* Zone 3: Minimal Native Action Icons */}
         <div className="flex items-center gap-1 shrink-0">
           <PWAInstallButton />
           <button
             type="button"
             onClick={() => setNotifSheetOpen(true)}
-            className={`relative min-h-[44px] min-w-[44px] px-2 rounded-xl flex items-center justify-center transition-colors ${
+            className={`relative min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center transition-colors active:scale-[0.96] ${
               notifPermission === 'granted'
                 ? 'text-slate-700 hover:bg-slate-100/80'
                 : 'text-emerald-700 bg-emerald-50/80 hover:bg-emerald-100/80'
@@ -1627,9 +1697,7 @@ export default function App() {
               <Bell className="w-5 h-5" />
             )}
             {notificationsLog.length > 0 && (
-              <span className="absolute top-1.5 left-1.5 text-[10px] font-bold font-mono-tabular text-emerald-700 standard-digits">
-                {toWesternDigits(notificationsLog.length)}
-              </span>
+              <span className="absolute top-2 left-2 w-2 h-2 rounded-full bg-emerald-500" />
             )}
           </button>
 
@@ -1646,15 +1714,12 @@ export default function App() {
               setWorkspaceTab(unreadMessagesCount > 0 ? 'messages' : 'queue');
               setWorkspaceOpen(true);
             }}
-            className="relative min-h-[44px] min-w-[44px] px-2 rounded-xl flex items-center justify-center gap-1.5 text-slate-700 hover:bg-slate-100/80 transition-colors"
-            aria-label="ملفات العيادة والانتظار"
+            className="relative min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-700 hover:bg-slate-100/80 transition-colors active:scale-[0.96]"
+            aria-label="ملفات العيادة"
           >
             <ClipboardList className="w-5 h-5" />
-            <span className="hidden md:inline text-xs font-bold whitespace-nowrap">
-              العيادة
-            </span>
             {(waitingList.length > 0 || unreadMessagesCount > 0) && (
-              <span className="text-[11px] font-bold font-mono-tabular text-emerald-700 standard-digits">
+              <span className="absolute top-1.5 left-1.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center standard-digits">
                 {toWesternDigits(waitingList.length + unreadMessagesCount)}
               </span>
             )}
@@ -1663,35 +1728,32 @@ export default function App() {
           <button
             type="button"
             onClick={() => setStudioOpen(true)}
-            className="min-h-[44px] min-w-[44px] px-2 rounded-xl flex items-center justify-center gap-1.5 text-slate-700 hover:bg-slate-100/80 transition-colors"
-            aria-label="تخصيص الروبوت والذكاء"
+            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-700 hover:bg-slate-100/80 transition-colors active:scale-[0.96]"
+            aria-label="الإعدادات"
           >
             <SlidersHorizontal className="w-5 h-5" />
-            <span className="hidden md:inline text-xs font-bold whitespace-nowrap">
-              التخصيص
-            </span>
           </button>
         </div>
       </header>
 
-      {/* Non-intrusive inline Notification Permission Bar (only when permission === 'default') */}
+      {/* Compact Notification Bar */}
       {notifPermission === 'default' && !notifBannerDismissed && (
-        <div className="relative z-20 bg-emerald-50/95 border-b border-emerald-200/80 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-emerald-950 truncate">
-            فعّل الإشعارات لتصلك تنبيهات وصول المرضى ورسائل الاستقبال فوراً
+        <div className="relative z-20 bg-emerald-50/90 border-b border-emerald-200/70 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-emerald-900 truncate">
+            فعّل الإشعارات لتنبيهات المرضى والرسائل
           </p>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={handleRequestNotifications}
-              className="min-h-[34px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 whitespace-nowrap"
+              className="min-h-[32px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 active:scale-[0.97] whitespace-nowrap"
             >
-              تفعيل الإشعارات
+              تفعيل
             </button>
             <button
               type="button"
               onClick={() => setNotifBannerDismissed(true)}
-              className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-emerald-800 hover:bg-emerald-100"
+              className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-emerald-800 hover:bg-emerald-100"
               aria-label="إخفاء"
             >
               <X className="w-4 h-4" />
@@ -1700,13 +1762,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Explicit Supabase Permission / Read Error Banner (never swallowed as zero rows) */}
+      {/* Explicit Supabase Permission Error Bar */}
       {isAuthenticatedSession && snapshotErrors.length > 0 && (
-        <div className="relative z-20 bg-amber-50 border-b border-amber-200 px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="relative z-20 bg-amber-50 border-b border-amber-200 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
             <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
             <p className="text-xs font-semibold text-amber-950 truncate standard-digits">
-              تعذر قراءة بعض الجداول من Supabase ({snapshotErrors[0]})
+              تعذر قراءة بعض الجداول
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1716,51 +1778,51 @@ export default function App() {
                 setWorkspaceTab('overview');
                 setWorkspaceOpen(true);
               }}
-              className="min-h-[32px] px-2.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-bold hover:bg-amber-100 whitespace-nowrap"
+              className="min-h-[30px] px-2.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-bold hover:bg-amber-100 whitespace-nowrap"
             >
               التفاصيل
             </button>
             <button
               type="button"
               onClick={refreshLiveClinicData}
-              className="min-h-[32px] px-2.5 rounded-lg bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700 whitespace-nowrap"
+              className="min-h-[30px] px-2.5 rounded-lg bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700 whitespace-nowrap"
             >
-              إعادة المحاولة
+              إعادة
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Content Area: Talking-Tom Center Stage (+ Desktop Side Transcript) */}
-      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[1fr_390px] xl:grid-cols-[1fr_430px]">
+      {/* Main Content Area: Centered Interactive Stage (+ Desktop Side Transcript) */}
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_410px]">
         {/* Interactive Clinic Room Stage */}
-        <main className="relative flex-1 min-h-0 flex flex-col items-center justify-between overflow-hidden px-4 pt-3 pb-3">
+        <main className="relative flex-1 min-h-0 flex flex-col items-center justify-between overflow-hidden px-4 pt-3 pb-2">
           <ClinicStageBackdrop isAlert={bubbleIsAlert} isListening={isListening} />
 
-          {/* Floating Speech Bubble directly above the robot */}
-          <div className="relative z-10 w-full max-w-md mt-1 sm:mt-3">
+          {/* Clean Speech Bubble above Robot */}
+          <div className="relative z-10 w-full max-w-sm mx-auto mt-1 sm:mt-3">
             <div
-              className={`rounded-3xl px-5 py-3.5 shadow-sm backdrop-blur-md border transition-colors duration-300 ${
+              className={`rounded-3xl px-5 py-3 shadow-xs backdrop-blur-md border transition-colors duration-300 ${
                 bubbleIsAlert
                   ? 'bg-red-50/92 border-red-200 text-slate-900'
                   : isListening
                     ? 'bg-emerald-50/92 border-emerald-200 text-slate-900'
-                    : 'bg-white/92 border-emerald-100 text-slate-800'
+                    : 'bg-white/92 border-emerald-100/90 text-slate-800'
               }`}
             >
-              <p className="text-sm sm:text-[15px] font-semibold leading-relaxed text-center text-balance">
+              <p className="text-[13.5px] sm:text-sm font-semibold leading-relaxed text-center text-balance">
                 {bubbleText}
               </p>
 
               {(bubbleDetails || bubbleSources.length > 0) && (
-                <div className="mt-2.5">
+                <div className="mt-2">
                   <button
                     type="button"
                     onClick={() => setBubbleDetailsOpen((v) => !v)}
-                    className="mx-auto min-h-[32px] px-3 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100/80 transition-colors"
+                    className="mx-auto min-h-[32px] px-3 rounded-xl bg-emerald-50/90 border border-emerald-200/80 text-emerald-800 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100/80 transition-colors"
                   >
                     <span>
-                      عرض التفاصيل والمصادر
+                      التفاصيل والمصادر
                       {bubbleSources.length > 0 ? ` (${toWesternDigits(bubbleSources.length)})` : ''}
                     </span>
                     {bubbleDetailsOpen ? (
@@ -1771,7 +1833,7 @@ export default function App() {
                   </button>
 
                   {bubbleDetailsOpen && (
-                    <div className="mt-2.5 max-h-56 overflow-y-auto clean-scroll rounded-2xl bg-white border border-emerald-100 p-3 text-right space-y-2.5 text-xs text-slate-700 shadow-xs">
+                    <div className="mt-2 max-h-52 overflow-y-auto clean-scroll rounded-2xl bg-white border border-emerald-100 p-3 text-right space-y-2 text-xs text-slate-700">
                       {bubbleDetails && (
                         <div className="whitespace-pre-wrap leading-relaxed text-slate-800">
                           {bubbleDetails}
@@ -1779,7 +1841,7 @@ export default function App() {
                       )}
                       {bubbleSources.length > 0 && (
                         <div className="pt-2 border-t border-slate-100 space-y-1">
-                          <p className="text-[11px] font-bold text-emerald-800">المصادر الطبية الموثوقة:</p>
+                          <p className="text-[11px] font-bold text-emerald-800">المصادر:</p>
                           {bubbleSources.map((src, idx) => (
                             <a
                               key={`bsrc_${idx}`}
@@ -1802,55 +1864,57 @@ export default function App() {
                 </div>
               )}
 
-              <div className="mt-2.5 flex items-center justify-center gap-2 flex-wrap">
-                {!isAuthenticatedSession && (
-                  <button
-                    type="button"
-                    onClick={() => setConnectOpen(true)}
-                    className="min-h-[38px] px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-700 transition-colors"
-                  >
-                    <LogIn className="w-3.5 h-3.5" />
-                    <span>دخول بحساب المنصة</span>
-                  </button>
-                )}
+              {(!isAuthenticatedSession || bubbleAction || bubbleSuggestions.length > 0) && (
+                <div className="mt-2.5 flex items-center justify-center gap-2 flex-wrap">
+                  {!isAuthenticatedSession && (
+                    <button
+                      type="button"
+                      onClick={() => setConnectOpen(true)}
+                      className="min-h-[38px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-700 active:scale-[0.98] transition-all"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      <span>تسجيل الدخول</span>
+                    </button>
+                  )}
 
-                {bubbleAction && (
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerAction(bubbleAction.type, bubbleAction.target)}
-                    className="min-h-[38px] px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-700 transition-colors"
-                  >
-                    <span>{bubbleAction.label}</span>
-                    <ArrowUpLeft className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                  {bubbleAction && (
+                    <button
+                      type="button"
+                      onClick={() => handleTriggerAction(bubbleAction.type, bubbleAction.target)}
+                      className="min-h-[36px] px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-700 active:scale-[0.98] transition-all"
+                    >
+                      <span>{bubbleAction.label}</span>
+                      <ArrowUpLeft className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
-                {bubbleSuggestions.map((act, idx) => (
-                  <button
-                    key={`${act.type}_${idx}`}
-                    type="button"
-                    onClick={() => handleTriggerAction(act.type, act.target)}
-                    className="min-h-[36px] px-3 rounded-xl bg-white/95 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1 hover:bg-emerald-50 transition-colors"
-                  >
-                    <span>{act.label}</span>
-                    <ArrowUpLeft className="w-3.5 h-3.5" />
-                  </button>
-                ))}
-              </div>
+                  {bubbleSuggestions.map((act, idx) => (
+                    <button
+                      key={`${act.type}_${idx}`}
+                      type="button"
+                      onClick={() => handleTriggerAction(act.type, act.target)}
+                      className="min-h-[36px] px-3 rounded-xl bg-white border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1 hover:bg-emerald-50 active:scale-[0.98] transition-all"
+                    >
+                      <span>{act.label}</span>
+                      <ArrowUpLeft className="w-3.5 h-3.5" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {/* Bubble pointer tail */}
             <div
-              className={`w-4 h-4 rotate-45 mx-auto -mt-2 border-b border-r ${
+              className={`w-3.5 h-3.5 rotate-45 mx-auto -mt-2 border-b border-r ${
                 bubbleIsAlert
                   ? 'bg-red-50 border-red-200'
                   : isListening
                     ? 'bg-emerald-50 border-emerald-200'
-                    : 'bg-white border-emerald-100'
+                    : 'bg-white border-emerald-100/90'
               }`}
             />
           </div>
 
-          {/* Centerpiece: Standing 3iadati Nurse Robot in its private clinic */}
+          {/* Centerpiece: Standing 3iadati Nurse Robot */}
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center my-auto">
             <div className="relative flex flex-col items-center">
               <AssistantRobot
@@ -1874,9 +1938,9 @@ export default function App() {
                 onOpen={handleRobotTap}
                 className="stage-hero"
               />
-              {/* Soft ground shadow beneath the hovering robot */}
+              {/* Soft ground shadow */}
               <div
-                className="w-36 sm:w-44 h-4 rounded-full bg-slate-900/12 blur-md -mt-2 transition-transform duration-500"
+                className="w-36 sm:w-44 h-4 rounded-full bg-slate-900/10 blur-md -mt-2 transition-transform duration-500"
                 aria-hidden="true"
               />
             </div>
@@ -1888,32 +1952,31 @@ export default function App() {
                   setWorkspaceTab('patients');
                   setWorkspaceOpen(true);
                 }}
-                className="mt-2 sm:hidden min-h-[36px] px-3 rounded-xl bg-white/90 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-1.5 shadow-xs"
+                className="mt-2 sm:hidden min-h-[36px] px-3 rounded-xl bg-white/95 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-1.5 shadow-2xs active:scale-[0.98]"
               >
                 <Stethoscope className="w-3.5 h-3.5" />
-                <span>المريض: {getPatientDisplayName(activePatient)}</span>
+                <span>{getPatientDisplayName(activePatient)}</span>
               </button>
             )}
           </div>
         </main>
 
-        {/* Desktop Side Panel: Dual-Tab Conversation (Direct Nurse + Medical AI) */}
-        <aside className="hidden lg:flex flex-col border-r border-emerald-100/90 bg-white min-h-0">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+        {/* Desktop Side Panel */}
+        <aside className="hidden lg:flex flex-col border-r border-emerald-100/80 bg-white min-h-0">
+          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between shrink-0">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">قسم المحادثة</h2>
-              <p className="text-xs text-slate-500 standard-digits">
-                المواعيد: {toWesternDigits(appointments.length)} · المرضى:{' '}
-                {toWesternDigits(patients.length)} · الكشوفات:{' '}
-                {toWesternDigits(clinicalVisits.length)}
+              <h2 className="text-sm font-bold text-slate-900">المحادثة</h2>
+              <p className="text-[11px] text-slate-500 standard-digits">
+                المواعيد {toWesternDigits(appointments.length)} · المرضى{' '}
+                {toWesternDigits(patients.length)}
               </p>
             </div>
             <button
               type="button"
               onClick={refreshLiveClinicData}
-              className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+              className="min-h-[34px] px-2.5 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 active:scale-[0.97]"
             >
-              تحديث البيانات
+              تحديث
             </button>
           </div>
           <div className="flex-1 min-h-0 p-4 flex flex-col overflow-hidden">
@@ -1931,16 +1994,16 @@ export default function App() {
         </aside>
       </div>
 
-      {/* Bottom Thumb-Zone Two-Tab Composer Bar */}
-      <footer className="relative z-30 bg-white/95 backdrop-blur-md border-t border-emerald-100/90 px-3 sm:px-5 pt-2 pb-safe shrink-0">
-        <div className="max-w-3xl mx-auto space-y-2">
-          {/* Compact Two-Tab Selector + Quick Nurse Phrases */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="inline-flex items-center p-0.5 rounded-xl bg-emerald-50 border border-emerald-100">
+      {/* Centered Native Bottom Composer Bar */}
+      <footer className="relative z-30 w-full flex justify-center bg-white/95 backdrop-blur-lg border-t border-emerald-100/80 px-3 sm:px-6 pt-2.5 pb-safe shrink-0">
+        <div className="w-full max-w-xl mx-auto flex flex-col items-center gap-2">
+          {/* Centered Mode Switcher + Quick Phrase Dropdown */}
+          <div className="w-full flex items-center justify-center gap-2 flex-wrap">
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-emerald-50/90 border border-emerald-100">
               <button
                 type="button"
                 onClick={() => handleSelectChatMode('nurse')}
-                className={`min-h-[32px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                className={`min-h-[32px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                   chatMode === 'nurse'
                     ? 'bg-white text-emerald-800 shadow-2xs border border-emerald-200/80'
                     : 'text-slate-600 hover:text-emerald-800'
@@ -1957,39 +2020,41 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleSelectChatMode('ai')}
-                className={`min-h-[32px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                className={`min-h-[32px] px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                   chatMode === 'ai'
                     ? 'bg-white text-emerald-800 shadow-2xs border border-emerald-200/80'
                     : 'text-slate-600 hover:text-emerald-800'
                 }`}
               >
                 <Bot className="w-3.5 h-3.5" />
-                <span>الروبوت الذكي</span>
+                <span>المساعد الذكي</span>
               </button>
             </div>
 
-            {chatMode === 'nurse' ? (
-              <div className="flex items-center gap-1.5 overflow-x-auto clean-scroll py-0.5">
+            {chatMode === 'nurse' && (
+              <select
+                value=""
+                disabled={isSendingToNurse}
+                onChange={(e) => {
+                  const chosen = e.target.value;
+                  if (chosen) handleSendTeamMessage(chosen);
+                }}
+                aria-label="رسالة سريعة للممرض"
+                className="min-h-[34px] px-2.5 rounded-xl bg-slate-50 border border-slate-200/90 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-500 disabled:opacity-50 cursor-pointer"
+              >
+                <option value="" disabled>
+                  رسالة سريعة ▾
+                </option>
                 {QUICK_NURSE_MESSAGES.map((quickText) => (
-                  <button
-                    key={quickText}
-                    type="button"
-                    disabled={isSendingToNurse}
-                    onClick={() => handleSendTeamMessage(quickText)}
-                    className="min-h-[30px] px-2.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 whitespace-nowrap transition-colors disabled:opacity-50"
-                  >
+                  <option key={quickText} value={quickText}>
                     {quickText}
-                  </button>
+                  </option>
                 ))}
-              </div>
-            ) : (
-              <span className="text-[11px] font-semibold text-emerald-700 hidden sm:inline">
-                الذكاء الاصطناعي الطبي بمصادر موثوقة
-              </span>
+              </select>
             )}
           </div>
 
-          <form onSubmit={handleTextSubmit} className="flex items-center gap-2">
+          <form onSubmit={handleTextSubmit} className="w-full flex items-center justify-center gap-2">
             {/* Mobile Chat Transcript Toggle */}
             <button
               type="button"
@@ -1997,8 +2062,8 @@ export default function App() {
                 if (chatMode === 'nurse') markNurseMessagesRead();
                 setChatSheetOpen(true);
               }}
-              className="relative lg:hidden min-h-[46px] min-w-[46px] rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 flex items-center justify-center shrink-0"
-              aria-label="سجل المحادثة"
+              className="relative lg:hidden min-h-[44px] min-w-[44px] rounded-2xl border border-slate-200/90 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-[0.96] flex items-center justify-center shrink-0 transition-all"
+              aria-label="المحادثة"
             >
               <MessageCircle className="w-5 h-5" />
               {(chatMode === 'nurse' ? clinicMessages.length : messages.length) > 0 && (
@@ -2008,18 +2073,18 @@ export default function App() {
               )}
             </button>
 
-            {/* Text Input */}
-            <div className="flex-1 flex items-center bg-slate-100/90 border border-slate-200/80 rounded-2xl pr-3.5 pl-1.5 focus-within:bg-white focus-within:border-emerald-500 transition-colors">
+            {/* Centered Text Input */}
+            <div className="flex-1 flex items-center bg-slate-50 border border-slate-200/90 rounded-2xl pr-3.5 pl-1.5 focus-within:bg-white focus-within:border-emerald-500 transition-colors">
               <input
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={
                   chatMode === 'nurse'
-                    ? 'اكتب رسالة مباشرة إلى الممرض...'
+                    ? 'رسالة للممرض...'
                     : isListening
-                      ? 'جاري الاستماع لصوتك يا دكتور...'
-                      : 'اسأل الذكاء الاصطناعي عن الطب، الجينات، الأدوية والمواد الفعالة...'
+                      ? 'جاري الاستماع...'
+                      : 'اسأل المساعد الطبي...'
                 }
                 disabled={isThinking || isSendingToNurse}
                 className="w-full min-h-[44px] bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
@@ -2028,7 +2093,7 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={isThinking || isSendingToNurse}
-                  className="min-h-[38px] min-w-[38px] rounded-xl bg-emerald-600 text-white flex items-center justify-center hover:bg-emerald-700 disabled:opacity-40 shrink-0"
+                  className="min-h-[38px] min-w-[38px] rounded-xl bg-emerald-600 text-white flex items-center justify-center hover:bg-emerald-700 active:scale-[0.96] disabled:opacity-40 shrink-0 transition-all"
                   aria-label="إرسال"
                 >
                   <Send className="w-4 h-4" />
@@ -2042,12 +2107,12 @@ export default function App() {
                 type="button"
                 onClick={toggleVoiceListening}
                 disabled={isThinking}
-                className={`min-h-[48px] min-w-[48px] rounded-2xl flex items-center justify-center transition-all shrink-0 shadow-sm ${
+                className={`min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center transition-all shrink-0 active:scale-[0.96] ${
                   isListening
-                    ? 'bg-red-500 text-white scale-105 shadow-red-500/25'
-                    : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/20'
+                    ? 'bg-red-500 text-white scale-105'
+                    : 'bg-emerald-600 text-white hover:bg-emerald-700'
                 } disabled:opacity-50`}
-                aria-label={isListening ? 'إيقاف الاستماع' : 'تحدث مع الروبوت الذكي'}
+                aria-label={isListening ? 'إيقاف' : 'تحدث'}
               >
                 {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
@@ -2084,6 +2149,8 @@ export default function App() {
       <RobotStudioSheet
         open={studioOpen}
         onClose={() => setStudioOpen(false)}
+        clinicId={clinic?.id}
+        clinicSessionToken={clinicSessionToken}
         prefs={prefs}
         onUpdatePrefs={handleUpdatePrefs}
         aiConfig={aiConfig}

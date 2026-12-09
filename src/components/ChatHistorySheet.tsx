@@ -102,9 +102,9 @@ export const ChatTranscriptContent: React.FC<ChatTranscriptContentProps> = ({
 
           {orderedClinicMessages.length === 0 ? (
             <div className="py-12 text-center px-4">
-              <p className="text-sm font-semibold text-slate-700">تواصل مباشر مع الممرض</p>
+              <p className="text-sm font-semibold text-slate-700">المحادثة مع الممرض</p>
               <p className="text-xs text-slate-500 mt-1">
-                أي رسالة تكتبها هنا تصل مباشرة إلى واجهة الممرض في الاستقبال.
+                اكتب رسالتك لتصل مباشرة للاستقبال.
               </p>
             </div>
           ) : (
@@ -149,9 +149,9 @@ export const ChatTranscriptContent: React.FC<ChatTranscriptContentProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto clean-scroll space-y-3 pl-0.5">
           {messages.length === 0 ? (
             <div className="py-12 text-center px-4">
-              <p className="text-sm font-semibold text-slate-700">الذكاء الاصطناعي الطبي</p>
+              <p className="text-sm font-semibold text-slate-700">المساعد الطبي</p>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                اسأل عن الطب، الجينات، الأدوية، المواد الفعالة والتفاعلات الدوائية مع مصادر طبية موثوقة.
+                اسأل عن الأدوية، الجينات والمصادر الطبية.
               </p>
             </div>
           ) : (
@@ -386,36 +386,42 @@ export const ChatHistorySheet: React.FC<ChatHistorySheetProps> = ({
           />
         </div>
 
-        {/* Bottom Writing / Composer Bar inside Conversation Sheet */}
-        <div className="border-t border-emerald-100/90 bg-white px-4 pt-2.5 pb-safe shrink-0 space-y-2">
+        {/* Centered Bottom Composer Bar inside Conversation Sheet */}
+        <div className="border-t border-emerald-100/80 bg-white px-4 pt-2.5 pb-safe shrink-0 flex flex-col items-center gap-2">
           {chatMode === 'nurse' && quickNurseMessages.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto clean-scroll py-0.5">
+            <select
+              value=""
+              disabled={isSendingToNurse}
+              onChange={(e) => {
+                const chosen = e.target.value;
+                if (chosen) onSendQuickNurseMessage?.(chosen);
+              }}
+              aria-label="رسالة سريعة للممرض"
+              className="min-h-[34px] px-3 rounded-xl bg-slate-50 border border-slate-200/90 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-500 disabled:opacity-50 cursor-pointer"
+            >
+              <option value="" disabled>
+                رسالة سريعة ▾
+              </option>
               {quickNurseMessages.map((quickText) => (
-                <button
-                  key={quickText}
-                  type="button"
-                  disabled={isSendingToNurse}
-                  onClick={() => onSendQuickNurseMessage?.(quickText)}
-                  className="min-h-[30px] px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 whitespace-nowrap transition-colors disabled:opacity-50"
-                >
+                <option key={quickText} value={quickText}>
                   {quickText}
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
           )}
 
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
-            <div className="flex-1 flex items-center bg-slate-100/90 border border-slate-200/80 rounded-2xl pr-3.5 pl-1.5 focus-within:bg-white focus-within:border-emerald-500 transition-colors">
+          <form onSubmit={handleSubmit} className="w-full flex items-center justify-center gap-2">
+            <div className="flex-1 flex items-center bg-slate-50 border border-slate-200/90 rounded-2xl pr-3.5 pl-1.5 focus-within:bg-white focus-within:border-emerald-500 transition-colors">
               <input
                 type="text"
                 value={inputText}
                 onChange={(e) => onChangeInputText(e.target.value)}
                 placeholder={
                   chatMode === 'nurse'
-                    ? 'اكتب رسالة مباشرة إلى الممرض...'
+                    ? 'رسالة للممرض...'
                     : isListening
-                      ? 'جاري الاستماع لصوتك يا دكتور...'
-                      : 'اسأل الذكاء الاصطناعي عن الطب، الجينات، الأدوية...'
+                      ? 'جاري الاستماع...'
+                      : 'اسأل المساعد الطبي...'
                 }
                 disabled={isBusy}
                 className="w-full min-h-[44px] bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
@@ -423,7 +429,7 @@ export const ChatHistorySheet: React.FC<ChatHistorySheetProps> = ({
               <button
                 type="submit"
                 disabled={isBusy || !inputText.trim()}
-                className="min-h-[38px] min-w-[38px] rounded-xl bg-emerald-600 text-white flex items-center justify-center hover:bg-emerald-700 disabled:opacity-40 shrink-0"
+                className="min-h-[38px] min-w-[38px] rounded-xl bg-emerald-600 text-white flex items-center justify-center hover:bg-emerald-700 active:scale-[0.96] disabled:opacity-40 shrink-0 transition-all"
                 aria-label="إرسال"
               >
                 <Send className="w-4 h-4" />
@@ -435,12 +441,12 @@ export const ChatHistorySheet: React.FC<ChatHistorySheetProps> = ({
                 type="button"
                 onClick={onToggleVoice}
                 disabled={isThinking}
-                className={`min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center transition-all shrink-0 shadow-xs ${
+                className={`min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center transition-all shrink-0 active:scale-[0.96] ${
                   isListening
                     ? 'bg-red-500 text-white'
                     : 'bg-emerald-600 text-white hover:bg-emerald-700'
                 } disabled:opacity-50`}
-                aria-label={isListening ? 'إيقاف الاستماع' : 'تحدث مع الروبوت الذكي'}
+                aria-label={isListening ? 'إيقاف' : 'تحدث'}
               >
                 {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>

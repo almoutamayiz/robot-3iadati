@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Cpu, Palette, Shirt, Sparkles, X } from 'lucide-react';
+import { Check, Cpu, Lock, Palette, ShieldCheck, Shirt, Sparkles, X } from 'lucide-react';
 import { AssistantRobot, type AssistantRobotHandle } from './robot/AssistantRobot';
 import {
   ROBOT_ACTIONS_LIST,
@@ -15,17 +15,36 @@ import type {
   RobotTheme,
 } from '../lib/robotPreferences';
 import type { AiAssistantConfig, AiModelChoice, AiOperationMode } from '../lib/aiSettings';
+import { buildAiAuthHeaders } from '../lib/supabase';
+import { PrivacyTermsModal } from './PrivacyTermsModal';
 
 interface AiStatusInfo {
-  ready: boolean;
-  hasEnvironmentKey: boolean;
+  hasServerKey: boolean;
+  accessGranted: boolean;
+  authenticated: boolean;
+  requiresAuthorization: boolean;
+  hasDedicatedPrefix: boolean;
+  envKeyActive: boolean;
+  secretsPoolCount: number;
   poolSize: number;
   availableKeysCount: number;
+  providers?: {
+    geminiCount: number;
+    openaiCount: number;
+    anthropicCount: number;
+    groqCount: number;
+    openrouterCount: number;
+  };
+  defaultModel?: string;
+  supportedModels?: string[];
+  errorCode?: string | null;
 }
 
 interface RobotStudioSheetProps {
   open: boolean;
   onClose: () => void;
+  clinicId?: string | null;
+  clinicSessionToken?: string | null;
   prefs: RobotPreferences;
   onUpdatePrefs: (next: RobotPreferences) => void;
   aiConfig: AiAssistantConfig;
@@ -38,6 +57,8 @@ type StudioTab = 'appearance' | 'actions' | 'ai';
 export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
   open,
   onClose,
+  clinicId,
+  clinicSessionToken,
   prefs,
   onUpdatePrefs,
   aiConfig,
@@ -46,16 +67,31 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
 }) => {
   const [tab, setTab] = useState<StudioTab>('appearance');
   const [aiStatus, setAiStatus] = useState<AiStatusInfo | null>(null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [activeAction, setActiveAction] = useState<RobotAction | null>(null);
   const previewRobotRef = useRef<AssistantRobotHandle | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    fetch('/api/ai/status')
-      .then((r) => r.json())
-      .then((d) => setAiStatus(d))
-      .catch(() => setAiStatus(null));
-  }, [open]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const authHeaders = await buildAiAuthHeaders(clinicId, clinicSessionToken);
+        const r = await fetch('/api/ai/status', {
+          method: 'GET',
+          headers: authHeaders,
+          cache: 'no-store',
+        });
+        const d = (await r.json()) as AiStatusInfo;
+        if (!cancelled) setAiStatus(d);
+      } catch {
+        if (!cancelled) setAiStatus(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, clinicId, clinicSessionToken]);
 
   if (!open) return null;
 
@@ -105,11 +141,9 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
           <div>
-            <h2 className="text-base font-bold text-slate-900">مظهر الروبوت والذكاء</h2>
+            <h2 className="text-base font-bold text-slate-900">تخصيص المساعد</h2>
             <p className="text-xs text-slate-500">
-              {syncSaving
-                ? 'جاري مزامنة المظهر مع منصة عيادتي...'
-                : 'متزامن لحظياً مع إعدادات عيادتي (اللون واللباس)'}
+              {syncSaving ? 'جاري المزامنة...' : 'متزامن مع عيادتي'}
             </p>
           </div>
           <button
@@ -146,7 +180,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
               }`}
             >
               <Palette className="w-3.5 h-3.5" />
-              <span>المظهر والملابس</span>
+              <span>المظهر</span>
             </button>
             <button
               type="button"
@@ -156,7 +190,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>الحركات ({ROBOT_ACTIONS_LIST.length})</span>
+              <span>الحركات</span>
             </button>
             <button
               type="button"
@@ -166,7 +200,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
               }`}
             >
               <Cpu className="w-3.5 h-3.5" />
-              <span>الذكاء الاصطناعي</span>
+              <span>الذكاء</span>
             </button>
           </div>
         </div>
@@ -350,25 +384,55 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
 
           {tab === 'ai' && (
             <div className="space-y-4">
-              {/* Server readiness summary (non-secret status only) */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold text-slate-900">حالة محرك الذكاء (Server)</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5 standard-digits">
-                    {aiStatus
-                      ? aiStatus.ready
-                        ? `جاهز · ${aiStatus.availableKeysCount} مفتاح متاح (Pool: ${aiStatus.poolSize})`
-                        : 'غير مهيأ في متغيرات البيئة (Vercel / Secrets)'
-                      : 'جاري فحص الجاهزية...'}
-                  </p>
+              {/* Cloud AI access status */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">محرك الذكاء السحابي</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 standard-digits">
+                      {!aiStatus
+                        ? 'جاري التحقق...'
+                        : !aiStatus.authenticated
+                          ? 'مغلق — يرجى تسجيل الدخول'
+                          : !aiStatus.accessGranted
+                            ? 'يعمل بالوضع المحلي المجاني'
+                            : aiStatus.hasServerKey
+                              ? `${aiStatus.hasDedicatedPrefix ? 'معزول للعيادة' : 'حوض العيادات'} · ${aiStatus.availableKeysCount} مفتاح`
+                              : 'بانتظار مفتاح البيئة'}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${
+                      aiStatus?.accessGranted && aiStatus?.hasServerKey
+                        ? 'text-emerald-700'
+                        : 'text-amber-700'
+                    }`}
+                  >
+                    {!aiStatus?.accessGranted && <Lock className="w-3.5 h-3.5" />}
+                    <span>
+                      {aiStatus?.accessGranted && aiStatus?.hasServerKey
+                        ? 'سحابي'
+                        : aiStatus?.accessGranted
+                          ? 'بانتظار المفتاح'
+                          : 'محلي'}
+                    </span>
+                  </span>
                 </div>
-                <span
-                  className={`text-xs font-bold ${
-                    aiStatus?.ready ? 'text-emerald-700' : 'text-amber-700'
-                  }`}
-                >
-                  {aiStatus?.ready ? 'متصل' : 'بانتظار المفتاح'}
-                </span>
+
+                {aiStatus?.accessGranted && aiStatus.providers && (
+                  <p className="text-[11px] font-medium text-slate-500 standard-digits pt-0.5">
+                    {[
+                      aiStatus.providers.geminiCount > 0 && `Gemini ${aiStatus.providers.geminiCount}`,
+                      aiStatus.providers.openaiCount > 0 && `OpenAI ${aiStatus.providers.openaiCount}`,
+                      aiStatus.providers.anthropicCount > 0 && `Claude ${aiStatus.providers.anthropicCount}`,
+                      aiStatus.providers.groqCount > 0 && `Groq ${aiStatus.providers.groqCount}`,
+                      aiStatus.providers.openrouterCount > 0 &&
+                        `OpenRouter ${aiStatus.providers.openrouterCount}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
               </div>
 
               {/* Model selection */}
@@ -465,10 +529,23 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                   </label>
                 ))}
               </div>
+              {/* Privacy & Terms Link */}
+              <div className="pt-2 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setPrivacyOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 transition-colors py-1"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>سياسة الخصوصية وشروط الاستخدام</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
       </div>
+
+      <PrivacyTermsModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 };

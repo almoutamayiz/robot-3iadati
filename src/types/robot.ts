@@ -11,7 +11,7 @@ export type RobotState =
   | 'sad'
   | 'fly';
 
-export type ClinicRole = 'doctor' | 'receptionist';
+export type ClinicRole = 'doctor' | 'super_admin' | 'receptionist';
 
 export type AppointmentStatus =
   | 'new'
@@ -61,6 +61,8 @@ export interface ClinicRecord {
   consultation_fee?: number | null;
   subscription_plan_id?: string | null;
   subscription_status?: string | null;
+  ai_env_access?: boolean | null;
+  ai_env_prefix?: string | null;
   robot_defaults?: unknown;
   ai_settings?: unknown;
   created_at?: string | null;

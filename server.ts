@@ -6,11 +6,11 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import {
   applyCorsHeaders,
-  getAiStatusSnapshot,
+  handleAiStatusRequest,
   handleRobotChat,
   handleRobotTranscribe,
   handleRobotTts,
-} from './api/_lib/aiCore.ts';
+} from './server/aiEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +22,7 @@ async function startServer() {
   app.use(express.json({ limit: '15mb' }));
 
   app.use((req, res, next) => {
-    applyCorsHeaders(res);
+    applyCorsHeaders(res, req);
     if (req.method === 'OPTIONS') {
       res.sendStatus(204);
       return;
@@ -30,26 +30,27 @@ async function startServer() {
     next();
   });
 
-  // 1. Key pool & AI readiness status (never returns actual API key values)
-  app.get('/api/ai/status', (_req, res) => {
-    res.json(getAiStatusSnapshot());
+  // 1. Key pool & AI readiness status (strictly verified per caller; zero disclosure on 401/403)
+  app.get('/api/ai/status', async (req, res) => {
+    const result = await handleAiStatusRequest(req);
+    res.status(result.status).json(result.payload);
   });
 
   // 2. Main Robot Medical & Clinic Assistant endpoint
   app.post('/api/ai/robot', async (req, res) => {
-    const result = await handleRobotChat((req.body || {}) as Record<string, unknown>);
+    const result = await handleRobotChat(req, (req.body || {}) as Record<string, unknown>);
     res.status(result.status).json(result.payload);
   });
 
   // 3. Text-to-Speech for Robot Voice Replies (gemini-3.8-flash-lite-tts)
   app.post('/api/ai/tts', async (req, res) => {
-    const result = await handleRobotTts((req.body || {}) as Record<string, unknown>);
+    const result = await handleRobotTts(req, (req.body || {}) as Record<string, unknown>);
     res.status(result.status).json(result.payload);
   });
 
   // 4. Audio Transcription for Microphone Recordings (gemini-3.5-transcribe)
   app.post('/api/ai/transcribe', async (req, res) => {
-    const result = await handleRobotTranscribe((req.body || {}) as Record<string, unknown>);
+    const result = await handleRobotTranscribe(req, (req.body || {}) as Record<string, unknown>);
     res.status(result.status).json(result.payload);
   });
 

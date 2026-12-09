@@ -7,6 +7,7 @@ import {
   LogIn,
   LogOut,
   Mail,
+  ShieldCheck,
   Stethoscope,
   X,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import {
   signInPlatformAccount,
   signOutPlatformAccount,
 } from '../lib/supabase';
+import { PrivacyTermsModal } from './PrivacyTermsModal';
 import type { ClinicRecord, ClinicRole } from '../types/robot';
 
 interface ClinicConnectSheetProps {
@@ -35,6 +37,7 @@ interface ClinicConnectSheetProps {
     accountEmail: string;
     accountName: string;
     userIdForPrefs: string;
+    sessionToken?: string | null;
   }) => void;
   onSelectClinic: (clinic: ClinicRecord, role: ClinicRole) => void;
   onSignedOut: () => void;
@@ -57,6 +60,7 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [ownedClinics, setOwnedClinics] = useState<ClinicRecord[]>([]);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -95,11 +99,12 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
     if (res.clinic) {
       onPlatformLoginSuccess({
         clinic: res.clinic,
-        role: 'doctor',
+        role: res.role || 'doctor',
         authUser: res.authUser,
         accountEmail: res.accountEmail,
         accountName: res.accountName,
         userIdForPrefs: res.userIdForPrefs,
+        sessionToken: res.sessionToken || null,
       });
       onClose();
     } else {
@@ -136,10 +141,8 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
               <Stethoscope className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-bold text-slate-900">تسجيل دخول الطبيب</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                حساب الطبيب الخاص في منصة عيادتي
-              </p>
+              <h2 className="text-base font-bold text-slate-900">حساب الطبيب</h2>
+              <p className="text-xs text-slate-500 mt-0.5">منصة عيادتي</p>
             </div>
           </div>
           <button
@@ -213,19 +216,14 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
                                   {getClinicDisplayName(c)}
                                 </p>
                                 {c.id === 'clinic_1' && (
-                                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                                    العيادة النشطة
+                                  <span className="text-[11px] font-bold text-emerald-700">
+                                    · النشطة
                                   </span>
                                 )}
                               </div>
                               <p className="text-xs text-slate-500 truncate mt-0.5">
-                                {[
-                                  c.specialty,
-                                  c.city || c.wilaya,
-                                  c.id === 'clinic_1' ? 'تحتوي على المرضى والمواعيد' : null,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ') || 'عيادة طبية'}
+                                {[c.specialty, c.city || c.wilaya].filter(Boolean).join(' · ') ||
+                                  'عيادة طبية'}
                               </p>
                             </div>
                           </div>
@@ -243,9 +241,9 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
               className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3.5"
             >
               <div>
-                <p className="text-sm font-bold text-slate-900">دخول الطبيب عبر البريد الإلكتروني</p>
-                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  أدخل بريد Gmail / البريد الإلكتروني وكلمة المرور الخاصة بحسابك الطبي في منصة عيادتي.
+                <p className="text-sm font-bold text-slate-900">تسجيل الدخول</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  أدخل البريد الإلكتروني وكلمة المرور لحساب الطبيب.
                 </p>
               </div>
 
@@ -293,8 +291,21 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
               </button>
             </form>
           )}
+
+          <div className="pt-1 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 transition-colors py-1"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>سياسة الخصوصية وشروط الاستخدام</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      <PrivacyTermsModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 };

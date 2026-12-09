@@ -269,10 +269,33 @@ export interface PlatformLoginResult {
   accountEmail: string;
   accountName: string;
   userIdForPrefs: string;
+  sessionToken?: string | null;
   error: string | null;
 }
 
-// --- Doctor-Only Hybrid Platform Auth (Read-Only aligned with 3iadati spec Section 3) ---
+export async function buildAiAuthHeaders(
+  clinicId?: string | null,
+  clinicSessionToken?: string | null
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  try {
+    const { data } = await supabase.auth.getSession();
+    const accessToken = data?.session?.access_token;
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+  } catch { /* ignore */ }
+
+  if (clinicSessionToken && clinicSessionToken.trim()) {
+    headers['x-clinic-session'] = clinicSessionToken.trim();
+  }
+  if (clinicId && clinicId.trim() && clinicId !== 'default_clinic') {
+    headers['x-clinic-id'] = clinicId.trim();
+  }
+  return headers;
+}
+
+// --- Doctor & Super-Admin Hybrid Platform Auth ---
 
 export async function signInPlatformAccount(
   emailInput: string,
@@ -288,6 +311,7 @@ export async function signInPlatformAccount(
       accountEmail: emailNorm,
       accountName: '',
       userIdForPrefs: '',
+      sessionToken: null,
       error: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.',
     };
   }
@@ -295,7 +319,7 @@ export async function signInPlatformAccount(
   let clinicsSelectError: string | null = null;
 
   try {
-    // Reject receptionist / assistant email explicitly (Doctor-only app)
+    // Reject receptionist / assistant email explicitly (Doctor-only robot app)
     const { data: assistantCheck } = await supabase
       .from('clinics')
       .select('id, assistant_email')
@@ -312,11 +336,12 @@ export async function signInPlatformAccount(
         accountEmail: emailNorm,
         accountName: '',
         userIdForPrefs: '',
+        sessionToken: null,
         error: 'هذا التطبيق مخصص للأطباء فقط. لا يمكن الدخول بحساب الممرض أو الاستقبال.',
       };
     }
 
-    // Step 1: Lookup in public.clinics directly by email (not public_clinics, which omits doctor_password)
+    // Step 1: Lookup in public.clinics directly by email (if RLS allows)
     const { data: clinicRows, error: clinicErr } = await supabase
       .from('clinics')
       .select('*')
@@ -331,7 +356,6 @@ export async function signInPlatformAccount(
       ? (clinicRows as unknown as ClinicRecord[])
       : [];
 
-    // Prioritize clinic with real patient data or 'clinic_1'
     if (candidateClinics.length > 1) {
       candidateClinics.sort((a, b) => {
         if (a.id === 'clinic_1') return -1;
@@ -341,20 +365,22 @@ export async function signInPlatformAccount(
     }
 
     const matchedClinic = candidateClinics[0] || null;
+    const isSuperAdminEmail = emailNorm === 'ghouila681@gmail.com';
 
     // Step 2a: Direct doctor_password match if present on public.clinics
     if (matchedClinic?.doctor_password && String(matchedClinic.doctor_password) === password) {
       const { doctor_password: _dp, ...safeClinic } = matchedClinic;
-      const clinicId = safeClinic.id || (emailNorm === 'ghouila681@gmail.com' ? 'clinic_1' : '');
+      const clinicId = safeClinic.id || (isSuperAdminEmail ? 'clinic_1' : '');
       const userId = safeClinic.owner_user_id || 'user_doc_owner';
       return {
         success: true,
         authUser: null,
         clinic: { ...safeClinic, id: clinicId } as ClinicRecord,
-        role: 'doctor',
+        role: isSuperAdminEmail ? 'super_admin' : 'doctor',
         accountEmail: emailNorm,
         accountName: safeClinic.doctor_name || 'الطبيب',
         userIdForPrefs: userId,
+        sessionToken: null,
         error: null,
       };
     }
@@ -373,7 +399,7 @@ export async function signInPlatformAccount(
       if (!resolvedClinic && approvedClinicId) {
         resolvedClinic = await fetchClinicById(approvedClinicId);
       }
-      if (!resolvedClinic && emailNorm === 'ghouila681@gmail.com') {
+      if (!resolvedClinic && isSuperAdminEmail) {
         resolvedClinic = (await fetchClinicById('clinic_1')) || {
           id: 'clinic_1',
           owner_user_id: 'user_doc_ghouil',
@@ -387,18 +413,19 @@ export async function signInPlatformAccount(
           success: true,
           authUser: null,
           clinic: safeClinic as ClinicRecord,
-          role: 'doctor',
+          role: isSuperAdminEmail ? 'super_admin' : 'doctor',
           accountEmail: emailNorm,
           accountName:
             safeClinic.doctor_name ||
             String((subReq as Record<string, unknown>).doctor_name || 'الطبيب'),
           userIdForPrefs: safeClinic.owner_user_id || 'user_doc_owner',
+          sessionToken: null,
           error: null,
         };
       }
     }
 
-    // Step 2c: Supabase Auth signInWithPassword
+    // Step 2c: Supabase Auth signInWithPassword (primary authenticated flow)
     const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({
       email: emailNorm,
       password,
@@ -406,7 +433,7 @@ export async function signInPlatformAccount(
 
     if (!authErr && authData.user) {
       const resolved = await resolveClinicForAuthUser(authData.user, emailNorm);
-      if (resolved.detectedRole !== 'doctor') {
+      if (resolved.detectedRole === 'receptionist') {
         await signOutPlatformAccount();
         return {
           success: false,
@@ -416,15 +443,15 @@ export async function signInPlatformAccount(
           accountEmail: emailNorm,
           accountName: '',
           userIdForPrefs: '',
+          sessionToken: null,
           error: 'هذا التطبيق مخصص للأطباء فقط. لا يمكن الدخول بحساب الممرض أو الاستقبال.',
         };
       }
 
-      // Prioritize the clinic that actually has records over empty placeholders
       const finalClinic =
         resolved.primaryClinic ||
         matchedClinic ||
-        (emailNorm === 'ghouila681@gmail.com'
+        (isSuperAdminEmail
           ? (await fetchClinicById('clinic_1')) || {
               id: 'clinic_1',
               owner_user_id: 'user_doc_ghouil',
@@ -440,18 +467,19 @@ export async function signInPlatformAccount(
           success: true,
           authUser: authData.user,
           clinic: safeClinic as ClinicRecord,
-          role: 'doctor',
+          role: resolved.detectedRole === 'super_admin' || isSuperAdminEmail ? 'super_admin' : 'doctor',
           accountEmail: authData.user.email || emailNorm,
           accountName:
             safeClinic.doctor_name ||
             String(authData.user.user_metadata?.full_name || 'الطبيب'),
           userIdForPrefs: safeClinic.owner_user_id || authData.user.id || 'user_doc_owner',
+          sessionToken: null,
           error: null,
         };
       }
     }
 
-    // Step 2d: Read-Only verification RPC fallback (if SELECT on clinics wasn't granted yet or passwords live in private schema)
+    // Step 2d: Verification RPC fallback
     const { data: rpcData, error: rpcErr } = await supabase.rpc('verify_clinic_login', {
       p_email: emailNorm,
       p_password: password,
@@ -462,10 +490,13 @@ export async function signInPlatformAccount(
         success?: boolean;
         role?: ClinicRole;
         clinic?: ClinicRecord;
+        clinic_id?: string;
         account_name?: string;
         user_id_for_prefs?: string;
+        token?: string;
+        session_token?: string;
       };
-      if (payload.success && payload.clinic) {
+      if (payload.success) {
         if (payload.role === 'receptionist') {
           return {
             success: false,
@@ -475,22 +506,31 @@ export async function signInPlatformAccount(
             accountEmail: emailNorm,
             accountName: '',
             userIdForPrefs: '',
+            sessionToken: null,
             error: 'هذا التطبيق مخصص للأطباء فقط. لا يمكن الدخول بحساب الممرض أو الاستقبال.',
           };
         }
-        const clinicId =
-          payload.clinic.id || (emailNorm === 'ghouila681@gmail.com' ? 'clinic_1' : '');
-        return {
-          success: true,
-          authUser: null,
-          clinic: { ...payload.clinic, id: clinicId },
-          role: 'doctor',
-          accountEmail: emailNorm,
-          accountName: payload.account_name || payload.clinic.doctor_name || 'الطبيب',
-          userIdForPrefs:
-            payload.clinic.owner_user_id || payload.user_id_for_prefs || 'user_doc_owner',
-          error: null,
-        };
+        let resolvedClinic: ClinicRecord | null = payload.clinic || null;
+        if (!resolvedClinic && payload.clinic_id) {
+          resolvedClinic = await fetchClinicById(payload.clinic_id);
+        }
+        if (resolvedClinic) {
+          const clinicId =
+            resolvedClinic.id || (isSuperAdminEmail ? 'clinic_1' : payload.clinic_id || '');
+          return {
+            success: true,
+            authUser: null,
+            clinic: { ...resolvedClinic, id: clinicId },
+            role:
+              payload.role === 'super_admin' || isSuperAdminEmail ? 'super_admin' : 'doctor',
+            accountEmail: emailNorm,
+            accountName: payload.account_name || resolvedClinic.doctor_name || 'الطبيب',
+            userIdForPrefs:
+              resolvedClinic.owner_user_id || payload.user_id_for_prefs || 'user_doc_owner',
+            sessionToken: payload.session_token || payload.token || null,
+            error: null,
+          };
+        }
       }
     }
 
@@ -505,9 +545,10 @@ export async function signInPlatformAccount(
       accountEmail: emailNorm,
       accountName: '',
       userIdForPrefs: '',
+      sessionToken: null,
       error:
-        permissionIssues.length > 0
-          ? `تعذر التحقق من الصلاحيات في Supabase (${permissionIssues.join(' | ')}). تأكد من تشغيل كود صلاحيات القراءة (GRANT SELECT) في مشروع bjrnyvyxldwxytbureyp.`
+        permissionIssues.length > 0 && !authErr
+          ? `تعذر التحقق من الصلاحيات في Supabase (${permissionIssues.join(' | ')}).`
           : 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     };
   } catch (err) {
@@ -519,6 +560,7 @@ export async function signInPlatformAccount(
       accountEmail: emailNorm,
       accountName: '',
       userIdForPrefs: '',
+      sessionToken: null,
       error: err instanceof Error ? err.message : 'تعذر تسجيل الدخول، تحقق من الاتصال.',
     };
   }
@@ -538,13 +580,17 @@ export async function resolveClinicForAuthUser(
   primaryClinic: ClinicRecord | null;
   detectedRole: ClinicRole;
 }> {
-  let detectedRole: ClinicRole = 'doctor';
+  const emailNorm = (emailOverride || authUser.email || '').trim().toLowerCase();
+  let detectedRole: ClinicRole =
+    emailNorm === 'ghouila681@gmail.com' ? 'super_admin' : 'doctor';
+
   const metaRole = String(authUser.user_metadata?.role || '').toLowerCase();
   if (metaRole === 'receptionist' || metaRole === 'nurse') {
     detectedRole = 'receptionist';
+  } else if (metaRole === 'super_admin') {
+    detectedRole = 'super_admin';
   }
 
-  const emailNorm = (emailOverride || authUser.email || '').trim().toLowerCase();
   const foundClinics: ClinicRecord[] = [];
   const seenIds = new Set<string>();
   const addClinic = (c: ClinicRecord | null | undefined) => {
@@ -555,7 +601,42 @@ export async function resolveClinicForAuthUser(
     }
   };
 
-  // 1. Lookup by email in public.clinics first
+  // 0. Check user_profiles for exact role and linked clinic_id
+  try {
+    const profileFilters = authUser.id
+      ? emailNorm
+        ? `id.eq.${authUser.id},email.ilike.${emailNorm}`
+        : `id.eq.${authUser.id}`
+      : emailNorm
+        ? `email.ilike.${emailNorm}`
+        : '';
+
+    if (profileFilters) {
+      const { data: userProfileRows } = await supabase
+        .from('user_profiles')
+        .select('id, email, role, clinic_id')
+        .or(profileFilters)
+        .limit(5);
+
+      if (Array.isArray(userProfileRows)) {
+        for (const row of userProfileRows) {
+          const rRole = String((row as Record<string, unknown>).role || '').toLowerCase();
+          if (rRole === 'receptionist' || rRole === 'nurse') {
+            detectedRole = 'receptionist';
+          } else if (rRole === 'super_admin') {
+            detectedRole = 'super_admin';
+          }
+          const linkedClinicId = String((row as Record<string, unknown>).clinic_id || '').trim();
+          if (linkedClinicId) {
+            const linkedClinic = await fetchClinicById(linkedClinicId);
+            if (linkedClinic) addClinic(linkedClinic);
+          }
+        }
+      }
+    }
+  } catch { /* ignore */ }
+
+  // 1. Lookup by email in public.clinics
   if (emailNorm) {
     const { data: byEmail } = await supabase
       .from('clinics')
@@ -568,35 +649,56 @@ export async function resolveClinicForAuthUser(
   }
 
   // 2. Lookup by owner_user_id = authUser.id
-  const { data: byOwner } = await supabase
-    .from('clinics')
-    .select('*')
-    .eq('owner_user_id', authUser.id)
-    .limit(5);
-  if (Array.isArray(byOwner)) {
-    byOwner.forEach((row) => addClinic(row as unknown as ClinicRecord));
+  if (authUser.id) {
+    const { data: byOwner } = await supabase
+      .from('clinics')
+      .select('*')
+      .eq('owner_user_id', authUser.id)
+      .limit(5);
+    if (Array.isArray(byOwner)) {
+      byOwner.forEach((row) => addClinic(row as unknown as ClinicRecord));
+    }
   }
 
   // 3. Lookup via doctors.user_id = authUser.id
-  try {
-    const { data: doctorRows } = await supabase
-      .from('doctors')
-      .select('clinic_id')
-      .eq('user_id', authUser.id);
-    if (Array.isArray(doctorRows) && doctorRows.length > 0) {
-      const ids = doctorRows
-        .map((r) => (typeof r.clinic_id === 'string' ? r.clinic_id : ''))
-        .filter(Boolean);
-      if (ids.length > 0) {
-        const { data: docClinics } = await supabase.from('clinics').select('*').in('id', ids);
-        if (Array.isArray(docClinics)) {
-          docClinics.forEach((row) => addClinic(row as unknown as ClinicRecord));
+  if (authUser.id) {
+    try {
+      const { data: doctorRows } = await supabase
+        .from('doctors')
+        .select('clinic_id')
+        .eq('user_id', authUser.id);
+      if (Array.isArray(doctorRows) && doctorRows.length > 0) {
+        const ids = doctorRows
+          .map((r) => (typeof r.clinic_id === 'string' ? r.clinic_id : ''))
+          .filter(Boolean);
+        if (ids.length > 0) {
+          const { data: docClinics } = await supabase.from('clinics').select('*').in('id', ids);
+          if (Array.isArray(docClinics)) {
+            docClinics.forEach((row) => addClinic(row as unknown as ClinicRecord));
+          }
         }
       }
-    }
-  } catch { /* ignore */ }
+    } catch { /* ignore */ }
+  }
 
-  // 4. Ensure clinic_1 is included for ghouila681@gmail.com
+  // 4. Fallback lookup via approved doctor_subscription_requests
+  if (foundClinics.length === 0 && emailNorm) {
+    try {
+      const { data: subReq } = await supabase
+        .from('doctor_subscription_requests')
+        .select('approved_clinic_id')
+        .ilike('email', emailNorm)
+        .limit(1)
+        .maybeSingle();
+      const approvedId = String((subReq as Record<string, unknown> | null)?.approved_clinic_id || '');
+      if (approvedId) {
+        const c = await fetchClinicById(approvedId);
+        if (c) addClinic(c);
+      }
+    } catch { /* ignore */ }
+  }
+
+  // 5. Ensure clinic_1 is included for ghouila681@gmail.com
   if (emailNorm === 'ghouila681@gmail.com') {
     const c1Already = foundClinics.some((c) => c.id === 'clinic_1');
     if (!c1Already) {
@@ -605,7 +707,7 @@ export async function resolveClinicForAuthUser(
     }
   }
 
-  // 5. If multiple clinics found, sort them so that clinics with patients/appointments come first
+  // 6. If multiple clinics found, prioritize clinic_1 or clinics with real records
   if (foundClinics.length > 1) {
     try {
       const cIds = foundClinics.map((c) => c.id);
@@ -632,7 +734,6 @@ export async function resolveClinicForAuthUser(
         return (scores.get(b.id) || 0) - (scores.get(a.id) || 0);
       });
     } catch {
-      // Fallback: put clinic_1 first if present
       foundClinics.sort((a, b) => (a.id === 'clinic_1' ? -1 : b.id === 'clinic_1' ? 1 : 0));
     }
   }
