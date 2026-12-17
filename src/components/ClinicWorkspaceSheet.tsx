@@ -282,7 +282,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
             <button
               type="button"
               onClick={onRefreshData}
-              className="min-h-[38px] px-3 rounded-xl text-xs font-bold text-emerald-700 hover:bg-emerald-50"
+              className="min-h-[38px] px-3 rounded-xl text-xs font-bold text-teal-700 hover:bg-teal-50"
             >
               تحديث
             </button>
@@ -316,7 +316,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                   if (id !== 'patients') setInspectingPatient(null);
                 }}
                 className={`min-h-[40px] flex items-center justify-center gap-1 rounded-lg text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap ${
-                  tab === id ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                  tab === id ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -349,7 +349,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                   value={queueFilter}
                   onChange={(e) => setQueueFilter(e.target.value as QueueFilterMode)}
                   aria-label="تصفية المواعيد"
-                  className="min-h-[42px] px-3 rounded-xl border border-emerald-200 bg-emerald-50/50 text-xs font-bold text-emerald-900 focus:outline-none focus:border-emerald-500 standard-digits"
+                  className="min-h-[42px] px-3 rounded-xl border border-teal-200 bg-teal-50/50 text-xs font-bold text-teal-900 focus:outline-none focus:border-teal-500 standard-digits"
                 >
                   <option value="active">
                     الانتظار الحالي ({toWesternDigits(waitingList.length)})
@@ -372,7 +372,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                     value={appointmentQuery}
                     onChange={(e) => setAppointmentQuery(e.target.value)}
                     placeholder="ابحث بالمريض، التاريخ أو السبب..."
-                    className="w-full min-h-[42px] pr-9 pl-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-emerald-500"
+                    className="w-full min-h-[42px] pr-9 pl-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-teal-500"
                   />
                 </div>
               </div>
@@ -390,7 +390,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                     <button
                       type="button"
                       onClick={() => setQueueFilter('all')}
-                      className="min-h-[36px] px-3.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100"
+                      className="min-h-[36px] px-3.5 rounded-xl bg-teal-50 text-teal-700 text-xs font-bold hover:bg-teal-100"
                     >
                       عرض جميع المواعيد ({toWesternDigits(appointments.length)})
                     </button>
@@ -437,10 +437,10 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                           className="min-w-0 flex-1 text-right space-y-0.5 group"
                         >
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono-tabular text-xs font-bold text-emerald-700">
+                            <span className="font-mono-tabular text-xs font-bold text-teal-700">
                               #{toWesternDigits(item.queue_number ?? idx + 1)}
                             </span>
-                            <p className="text-sm font-bold text-slate-900 truncate group-hover:text-emerald-700">
+                            <p className="text-sm font-bold text-slate-900 truncate group-hover:text-teal-700">
                               {displayName}
                             </p>
                             {item.is_emergency && (
@@ -481,7 +481,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                               onClose();
                             }
                           }}
-                          className="min-h-[38px] px-2.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100 whitespace-nowrap shrink-0"
+                          className="min-h-[38px] px-2.5 rounded-xl bg-teal-50 text-teal-700 text-xs font-bold hover:bg-teal-100 whitespace-nowrap shrink-0"
                         >
                           {linkedPatient ? 'الملف الطبي' : 'ملخص الروبوت'}
                         </button>
@@ -511,7 +511,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
 
                     <span
                       className={`text-xs font-bold ${
-                        viewedStats.isReturning ? 'text-emerald-700' : 'text-amber-700'
+                        viewedStats.isReturning ? 'text-teal-700' : 'text-amber-700'
                       }`}
                     >
                       {viewedStats.isReturning ? 'مريض مداوم' : 'مريض جديد'}
@@ -519,7 +519,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                   </div>
 
                   {/* Clean Flat Patient Medical File */}
-                  <div className="p-4 rounded-2xl bg-emerald-50/45 border border-emerald-100 space-y-3.5">
+                  <div className="p-4 rounded-2xl bg-teal-50/45 border border-teal-100 space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -527,7 +527,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                             {getPatientDisplayName(viewedPatient)}
                           </h3>
                           {viewedPatient.patient_number && (
-                            <span className="text-xs font-mono-tabular text-emerald-700">
+                            <span className="text-xs font-mono-tabular text-teal-700">
                               #{toWesternDigits(viewedPatient.patient_number)}
                             </span>
                           )}
@@ -559,7 +559,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                           );
                           onClose();
                         }}
-                        className="min-h-[36px] px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shrink-0"
+                        className="min-h-[36px] px-3 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 shrink-0"
                       >
                         ملخص الروبوت
                       </button>
@@ -568,7 +568,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                     {(viewedPatient.chronic_diseases ||
                       viewedPatient.allergies ||
                       viewedPatient.medical_notes) && (
-                      <div className="p-3 rounded-xl bg-white/95 border border-emerald-100 text-xs text-slate-700 space-y-1">
+                      <div className="p-3 rounded-xl bg-white/95 border border-teal-100 text-xs text-slate-700 space-y-1">
                         {viewedPatient.chronic_diseases && (
                           <p>
                             <span className="font-bold text-slate-900">الأمراض المزمنة: </span>
@@ -594,25 +594,25 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                     {viewedStats.isReturning ? (
                       <>
                         <div className="grid grid-cols-4 gap-1.5 text-center standard-digits">
-                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-emerald-100">
+                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-teal-100">
                             <p className="text-xs font-bold text-slate-900">
                               {toWesternDigits(viewedStats.visits.length)}
                             </p>
                             <p className="text-[10px] text-slate-500">كشوفات</p>
                           </div>
-                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-emerald-100">
+                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-teal-100">
                             <p className="text-xs font-bold text-slate-900">
                               {toWesternDigits(viewedStats.rxList.length)}
                             </p>
                             <p className="text-[10px] text-slate-500">وصفات</p>
                           </div>
-                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-emerald-100">
+                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-teal-100">
                             <p className="text-xs font-bold text-slate-900">
                               {toWesternDigits(viewedStats.docsIssued.length)}
                             </p>
                             <p className="text-[10px] text-slate-500">شهادات</p>
                           </div>
-                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-emerald-100">
+                          <div className="bg-white/95 rounded-xl py-1.5 px-1 border border-teal-100">
                             <p className="text-xs font-bold text-slate-900">
                               {toWesternDigits(viewedStats.docs.length)}
                             </p>
@@ -622,17 +622,17 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
 
                         {viewedStats.visits.length > 0 && (
                           <div className="space-y-1.5 pt-1">
-                            <p className="text-xs font-bold text-emerald-950">سجل الكشوفات السابقة:</p>
+                            <p className="text-xs font-bold text-teal-950">سجل الكشوفات السابقة:</p>
                             {viewedStats.visits.map((v) => (
                               <div
                                 key={v.id}
-                                className="text-xs text-slate-800 bg-white rounded-xl p-2.5 border border-emerald-100 space-y-0.5"
+                                className="text-xs text-slate-800 bg-white rounded-xl p-2.5 border border-teal-100 space-y-0.5"
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-bold text-slate-900">
                                     {v.diagnosis || 'كشف سريري'}
                                   </span>
-                                  <span className="font-mono-tabular text-[11px] font-semibold text-emerald-700">
+                                  <span className="font-mono-tabular text-[11px] font-semibold text-teal-700">
                                     {formatAlgiersDate(v.visit_date || v.created_at)}
                                   </span>
                                 </div>
@@ -648,15 +648,15 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
 
                         {viewedStats.rxList.length > 0 && (
                           <div className="space-y-1.5 pt-1">
-                            <p className="text-xs font-bold text-emerald-950">الوصفات الطبية السابقة:</p>
+                            <p className="text-xs font-bold text-teal-950">الوصفات الطبية السابقة:</p>
                             {viewedStats.rxList.map((rx) => (
                               <div
                                 key={rx.id}
-                                className="text-xs text-slate-800 bg-white rounded-xl p-2.5 border border-emerald-100 space-y-1"
+                                className="text-xs text-slate-800 bg-white rounded-xl p-2.5 border border-teal-100 space-y-1"
                               >
                                 <div className="flex items-center justify-between">
                                   <span className="font-bold text-slate-900">وصفة طبية</span>
-                                  <span className="font-mono-tabular text-[11px] text-emerald-700">
+                                  <span className="font-mono-tabular text-[11px] text-teal-700">
                                     {formatAlgiersDate(rx.created_at)}
                                   </span>
                                 </div>
@@ -681,14 +681,14 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
 
                         {(viewedStats.docsIssued.length > 0 || viewedStats.docs.length > 0) && (
                           <div className="space-y-1.5 pt-1">
-                            <p className="text-xs font-bold text-emerald-950 flex items-center gap-1">
+                            <p className="text-xs font-bold text-teal-950 flex items-center gap-1">
                               <FileText className="w-3.5 h-3.5" />
                               <span>الشهادات والمستندات:</span>
                             </p>
                             {viewedStats.docsIssued.map((doc) => (
                               <div
                                 key={doc.id}
-                                className="text-[11px] text-slate-700 bg-white rounded-xl p-2 border border-emerald-100"
+                                className="text-[11px] text-slate-700 bg-white rounded-xl p-2 border border-teal-100"
                               >
                                 {formatAlgiersDate(doc.visit_date || doc.created_at)} ·{' '}
                                 {String(doc.clinical_notes || doc.diagnosis || '').replace(/^\[DOC\]\s*/, '')}
@@ -697,7 +697,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                             {viewedStats.docs.map((doc) => (
                               <div
                                 key={doc.id}
-                                className="text-[11px] text-slate-700 bg-white rounded-xl p-2 border border-emerald-100"
+                                className="text-[11px] text-slate-700 bg-white rounded-xl p-2 border border-teal-100"
                               >
                                 {doc.document_name || 'مستند طبي'}
                               </div>
@@ -716,7 +716,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
 
                     {viewedStats.patientAppointments.length > 0 && (
                       <div className="space-y-1.5 pt-1">
-                        <p className="text-xs font-bold text-emerald-950">مواعيد المريض (السابقة والقادمة):</p>
+                        <p className="text-xs font-bold text-teal-950">مواعيد المريض (السابقة والقادمة):</p>
                         {viewedStats.patientAppointments.map((apt) => {
                           const stKey = String(apt.status || 'waiting').toLowerCase();
                           const stLabel = STATUS_LABELS[stKey] || stKey;
@@ -725,12 +725,12 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                           return (
                             <div
                               key={apt.id}
-                              className="text-xs text-slate-800 bg-white rounded-xl p-2.5 border border-emerald-100 flex items-center justify-between gap-2 standard-digits"
+                              className="text-xs text-slate-800 bg-white rounded-xl p-2.5 border border-teal-100 flex items-center justify-between gap-2 standard-digits"
                             >
                               <span className="truncate">
                                 {[aptDate, aptTime, apt.reason_for_visit].filter(Boolean).join(' · ') || 'موعد طبي'}
                               </span>
-                              <span className="text-[11px] font-bold text-emerald-700 shrink-0">
+                              <span className="text-[11px] font-bold text-teal-700 shrink-0">
                                 {stLabel}
                               </span>
                             </div>
@@ -750,7 +750,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                       value={patientQuery}
                       onChange={(e) => setPatientQuery(e.target.value)}
                       placeholder="ابحث عن مريض بالاسم، الرقم أو الهاتف..."
-                      className="w-full min-h-[44px] pr-10 pl-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-emerald-500"
+                      className="w-full min-h-[44px] pr-10 pl-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-teal-500"
                     />
                   </div>
 
@@ -772,7 +772,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                             type="button"
                             onClick={() => handleOpenPatientFile(p)}
                             className={`w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-2 text-right transition-colors ${
-                              selected ? 'bg-emerald-50/70' : 'bg-white hover:bg-slate-50'
+                              selected ? 'bg-teal-50/70' : 'bg-white hover:bg-slate-50'
                             }`}
                           >
                             <div className="min-w-0">
@@ -787,7 +787,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                                 )}
                                 <span
                                   className={`text-[11px] font-semibold ${
-                                    stats.isReturning ? 'text-emerald-700' : 'text-slate-400'
+                                    stats.isReturning ? 'text-teal-700' : 'text-slate-400'
                                   }`}
                                 >
                                   {stats.isReturning
@@ -810,7 +810,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                                   .join(' · ') || 'ملف طبي'}
                               </p>
                             </div>
-                            {selected && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                            {selected && <Check className="w-4 h-4 text-teal-600 shrink-0" />}
                           </button>
                         );
                       })}
@@ -825,7 +825,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
           {tab === 'messages' && (
             <div className="flex flex-col h-[58vh] min-h-[340px] justify-between gap-3">
               {/* Chat Feed */}
-              <div className="flex-1 overflow-y-auto clean-scroll rounded-2xl bg-slate-50/80 border border-slate-200/80 p-3 space-y-2.5">
+              <div className="flex-1 overflow-y-auto clean-scroll rounded-2xl bg-[#f4fbfb] border border-teal-100/80 p-3 space-y-3">
                 {orderedMessages.length === 0 ? (
                   <div className="h-full flex items-center justify-center text-sm text-slate-500 text-center px-4">
                     {snapshotErrors.length > 0
@@ -841,25 +841,18 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                         className={`flex flex-col ${isDoctorMsg ? 'items-start' : 'items-end'}`}
                       >
                         <div
-                          className={`max-w-[84%] px-3.5 py-2.5 rounded-2xl border ${
+                          className={`max-w-[82%] px-4 py-2.5 rounded-2xl border shadow-2xs ${
                             isDoctorMsg
-                              ? 'bg-emerald-600 text-white border-emerald-600 rounded-tr-sm'
-                              : 'bg-white text-slate-900 border-slate-200 rounded-tl-sm'
+                              ? 'bg-teal-600 text-white border-teal-600 rounded-tr-sm'
+                              : 'bg-white text-slate-800 border-teal-100 rounded-tl-sm'
                           }`}
                         >
-                          <div
-                            className={`flex items-center justify-between gap-3 text-[10.5px] mb-1 ${
-                              isDoctorMsg ? 'text-emerald-100' : 'text-slate-500'
-                            }`}
-                          >
-                            <span className="font-bold">
-                              {m.sender_name || (isDoctorMsg ? 'الطبيب' : 'الممرض')}
-                            </span>
-                            <span className="standard-digits">
-                              {formatAlgiersTime(m.created_at)}
-                            </span>
-                          </div>
-                          <p className="text-sm leading-relaxed">{m.message}</p>
+                          <p className="text-sm leading-relaxed whitespace-pre-wrap">{m.message}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1 px-1 text-[10px] text-slate-400 standard-digits">
+                          <span>{m.sender_name || (isDoctorMsg ? 'الطبيب' : 'الممرض')}</span>
+                          <span>·</span>
+                          <span>{formatAlgiersTime(m.created_at)}</span>
                         </div>
                       </div>
                     );
@@ -875,7 +868,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                 </div>
               )}
 
-              {/* Quick Phrase Dropdown + Direct Message Composer */}
+              {/* Quick Phrase Dropdown + Symmetrical Direct Message Composer */}
               <div className="space-y-2">
                 <div className="flex justify-center">
                   <select
@@ -886,7 +879,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                       if (chosen) handleSendNurseText(chosen);
                     }}
                     aria-label="رسالة سريعة للممرض"
-                    className="min-h-[34px] px-3 rounded-xl bg-slate-50 border border-slate-200/90 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-emerald-500 disabled:opacity-50 cursor-pointer"
+                    className="min-h-[34px] px-3 rounded-xl bg-[#f4fbfb] border border-teal-200/80 text-[11px] font-semibold text-teal-900 focus:outline-none focus:border-teal-600 disabled:opacity-50 cursor-pointer"
                   >
                     <option value="" disabled>
                       رسالة سريعة ▾
@@ -905,23 +898,24 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                     const ok = await handleSendNurseText(nurseMsgInput);
                     if (ok) setNurseMsgInput('');
                   }}
-                  className="flex items-center gap-2"
                 >
-                  <input
-                    type="text"
-                    value={nurseMsgInput}
-                    onChange={(e) => setNurseMsgInput(e.target.value)}
-                    placeholder="رسالة للممرض..."
-                    className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-emerald-500"
-                  />
-                  <button
-                    type="submit"
-                    disabled={sendingMsg || !nurseMsgInput.trim()}
-                    className="min-h-[44px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 active:scale-[0.97] disabled:opacity-40 flex items-center gap-1.5 shrink-0"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{sendingMsg ? '...' : 'إرسال'}</span>
-                  </button>
+                  <div className="flex items-center bg-[#f4fbfb] border border-teal-200/80 rounded-2xl pr-4 pl-1.5 focus-within:bg-white focus-within:border-teal-600 transition-colors">
+                    <input
+                      type="text"
+                      value={nurseMsgInput}
+                      onChange={(e) => setNurseMsgInput(e.target.value)}
+                      placeholder="اكتب رسالة للممرض..."
+                      className="w-full min-h-[46px] bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sendingMsg || !nurseMsgInput.trim()}
+                      className="min-h-[38px] min-w-[38px] rounded-xl bg-teal-600 text-white flex items-center justify-center hover:bg-teal-700 active:scale-[0.96] disabled:opacity-35 shrink-0 transition-all"
+                      aria-label="إرسال"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>
@@ -940,7 +934,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                       className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0"
                     />
                   ) : (
-                    <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
                       <Building2 className="w-5 h-5" />
                     </div>
                   )}
@@ -984,7 +978,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
               {revenueSummary && (
                 <div className="grid grid-cols-3 gap-2 standard-digits">
                   <div className="p-3 rounded-2xl border border-slate-200 bg-white text-center">
-                    <p className="text-sm font-bold text-emerald-700">
+                    <p className="text-sm font-bold text-teal-700">
                       {toWesternDigits(Math.round(revenueSummary.total_revenue))} دج
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">مداخيل الشهر</p>
@@ -1020,7 +1014,7 @@ export const ClinicWorkspaceSheet: React.FC<ClinicWorkspaceSheetProps> = ({
                         <span className="font-semibold text-slate-800">
                           {s.day_name_ar || s.day_name_fr || String(s.day_id)}
                         </span>
-                        <span className={s.is_open ? 'text-emerald-700 font-semibold' : 'text-slate-400'}>
+                        <span className={s.is_open ? 'text-teal-700 font-semibold' : 'text-slate-400'}>
                           {s.is_open
                             ? `${toWesternDigits(s.start_time || '08:00')} - ${toWesternDigits(
                                 s.end_time || '16:00'

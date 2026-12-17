@@ -137,7 +137,7 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
 
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200/80 text-teal-700 flex items-center justify-center shrink-0">
               <Stethoscope className="w-4 h-4" />
             </span>
             <div>
@@ -158,9 +158,9 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
         <div className="p-5 space-y-4 overflow-y-auto clean-scroll">
           {isAuthenticatedSession && activeAccountEmail ? (
             <>
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-200/80 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-emerald-800">
+                  <p className="text-xs font-semibold text-teal-800">
                     حساب الطبيب النشط
                     {activeAccountName ? ` · د. ${activeAccountName}` : ''}
                   </p>
@@ -195,7 +195,7 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
                             onClose();
                           }}
                           className={`w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-right transition-colors ${
-                            isActive ? 'bg-emerald-50/70' : 'bg-white hover:bg-slate-50'
+                            isActive ? 'bg-teal-50/70' : 'bg-white hover:bg-slate-50'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
@@ -216,7 +216,7 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
                                   {getClinicDisplayName(c)}
                                 </p>
                                 {c.id === 'clinic_1' && (
-                                  <span className="text-[11px] font-bold text-emerald-700">
+                                  <span className="text-[11px] font-bold text-teal-700">
                                     · النشطة
                                   </span>
                                 )}
@@ -227,7 +227,7 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
                               </p>
                             </div>
                           </div>
-                          {isActive && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                          {isActive && <Check className="w-4 h-4 text-teal-600 shrink-0" />}
                         </button>
                       );
                     })}
@@ -263,7 +263,7 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="example@gmail.com"
                   dir="ltr"
-                  className="w-full min-h-[46px] pr-10 pl-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 text-right"
+                  className="w-full min-h-[46px] pr-10 pl-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-500 text-right"
                 />
               </div>
 
@@ -277,14 +277,14 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="كلمة المرور"
                   dir="ltr"
-                  className="w-full min-h-[46px] pr-10 pl-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 text-right"
+                  className="w-full min-h-[46px] pr-10 pl-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-500 text-right"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading || !email.trim() || !password}
-                className="w-full min-h-[46px] rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 disabled:opacity-40 flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[46px] rounded-xl bg-teal-600 text-white text-sm font-bold hover:bg-teal-700 disabled:opacity-40 flex items-center justify-center gap-2 transition-colors"
               >
                 <LogIn className="w-4 h-4" />
                 <span>{authLoading ? 'جاري التحقق من الحساب...' : 'تسجيل الدخول'}</span>
@@ -296,9 +296,9 @@ export const ClinicConnectSheet: React.FC<ClinicConnectSheetProps> = ({
             <button
               type="button"
               onClick={() => setPrivacyOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 transition-colors py-1"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-teal-700 transition-colors py-1"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
               <span>سياسة الخصوصية وشروط الاستخدام</span>
             </button>
           </div>

@@ -157,7 +157,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
         </div>
 
         {/* Live Preview Stage */}
-        <div className="bg-gradient-to-b from-emerald-50/40 to-white border-b border-slate-100 py-3 flex flex-col items-center justify-center">
+        <div className="bg-gradient-to-b from-teal-50/40 to-white border-b border-slate-100 py-3 flex flex-col items-center justify-center">
           <AssistantRobot
             ref={previewRobotRef}
             state="idle"
@@ -176,7 +176,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
               type="button"
               onClick={() => setTab('appearance')}
               className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                tab === 'appearance' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                tab === 'appearance' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
               }`}
             >
               <Palette className="w-3.5 h-3.5" />
@@ -186,7 +186,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
               type="button"
               onClick={() => setTab('actions')}
               className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                tab === 'actions' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                tab === 'actions' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -196,7 +196,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
               type="button"
               onClick={() => setTab('ai')}
               className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                tab === 'ai' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                tab === 'ai' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
               }`}
             >
               <Cpu className="w-3.5 h-3.5" />
@@ -222,7 +222,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                         onClick={() => setTheme(t.id)}
                         className={`min-h-[60px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all ${
                           active
-                            ? 'border-emerald-600 bg-emerald-50/70'
+                            ? 'border-teal-600 bg-teal-50/70'
                             : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                       >
@@ -258,7 +258,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                       key={preset.id}
                       type="button"
                       onClick={() => applyPreset(preset.items)}
-                      className="min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-xs font-bold text-slate-700 transition-colors whitespace-nowrap"
+                      className="min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-300 text-xs font-bold text-slate-700 transition-colors whitespace-nowrap"
                     >
                       {preset.label.ar}
                     </button>
@@ -282,12 +282,12 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                         onClick={() => toggleOutfit(item.id)}
                         className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition-colors ${
                           active
-                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                            ? 'border-teal-600 bg-teal-50 text-teal-800'
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                         }`}
                       >
                         <span className="truncate">{item.label.ar}</span>
-                        {active && <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                        {active && <Check className="w-3.5 h-3.5 text-teal-600 shrink-0" />}
                       </button>
                     );
                   })}
@@ -336,7 +336,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                     onClick={() => testAction(act.id)}
                     className={`min-h-[54px] p-2.5 rounded-xl border text-right transition-colors ${
                       activeAction === act.id
-                        ? 'border-emerald-600 bg-emerald-50'
+                        ? 'border-teal-600 bg-teal-50'
                         : 'border-slate-200 bg-white hover:bg-slate-50'
                     }`}
                   >
@@ -374,7 +374,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                           },
                         })
                       }
-                      className="w-4 h-4 accent-emerald-600"
+                      className="w-4 h-4 accent-teal-600"
                     />
                   </label>
                 ))}
@@ -391,27 +391,27 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                     <p className="text-xs font-bold text-slate-900">محرك الذكاء السحابي</p>
                     <p className="text-[11px] text-slate-500 mt-0.5 standard-digits">
                       {!aiStatus
-                        ? 'جاري التحقق...'
+                        ? 'جاري التحقق من المفاتيح...'
                         : !aiStatus.authenticated
-                          ? 'مغلق — يرجى تسجيل الدخول'
+                          ? 'جلسة السحابة غير مفعّلة — أعد تسجيل الدخول'
                           : !aiStatus.accessGranted
-                            ? 'يعمل بالوضع المحلي المجاني'
+                            ? 'الوصول مقيد — الوضع المحلي المجاني'
                             : aiStatus.hasServerKey
-                              ? `${aiStatus.hasDedicatedPrefix ? 'معزول للعيادة' : 'حوض العيادات'} · ${aiStatus.availableKeysCount} مفتاح`
-                              : 'بانتظار مفتاح البيئة'}
+                              ? `${aiStatus.hasDedicatedPrefix ? 'معزول للعيادة' : 'مفاتيح الخادم'} · ${aiStatus.availableKeysCount} مفتاح جاهز`
+                              : 'لم يتم العثور على مفتاح AI في Vercel'}
                     </p>
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${
                       aiStatus?.accessGranted && aiStatus?.hasServerKey
-                        ? 'text-emerald-700'
+                        ? 'text-teal-700'
                         : 'text-amber-700'
                     }`}
                   >
                     {!aiStatus?.accessGranted && <Lock className="w-3.5 h-3.5" />}
                     <span>
                       {aiStatus?.accessGranted && aiStatus?.hasServerKey
-                        ? 'سحابي'
+                        ? 'سحابي متصل'
                         : aiStatus?.accessGranted
                           ? 'بانتظار المفتاح'
                           : 'محلي'}
@@ -443,13 +443,13 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                     [
                       {
                         id: 'gemini-3.1-flash-lite',
-                        title: 'Flash Lite',
-                        desc: 'سريع واقتصادي للمحادثات الفورية',
+                        title: 'Flash Lite (الأرخص)',
+                        desc: 'الأرخص والأسرع للمحادثات والاستشارات الفورية',
                       },
                       {
                         id: 'gemini-4-hydrogen',
                         title: 'Gemini 4 Hydrogen',
-                        desc: 'توازن عالٍ للتحليل الطبي والإداري',
+                        desc: 'تحليل سريري وإداري أعمق عند الحاجة',
                       },
                     ] as Array<{ id: AiModelChoice; title: string; desc: string }>
                   ).map((m) => {
@@ -461,7 +461,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                         onClick={() => onUpdateAiConfig({ ...aiConfig, model: m.id })}
                         className={`p-3 rounded-2xl border text-right transition-colors ${
                           active
-                            ? 'border-emerald-600 bg-emerald-50/70'
+                            ? 'border-teal-600 bg-teal-50/70'
                             : 'border-slate-200 bg-white hover:bg-slate-50'
                         }`}
                       >
@@ -524,7 +524,7 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                           [perm.key]: e.target.checked,
                         })
                       }
-                      className="w-4 h-4 accent-emerald-600"
+                      className="w-4 h-4 accent-teal-600"
                     />
                   </label>
                 ))}
@@ -534,9 +534,9 @@ export const RobotStudioSheet: React.FC<RobotStudioSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => setPrivacyOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 transition-colors py-1"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-teal-700 transition-colors py-1"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
                   <span>سياسة الخصوصية وشروط الاستخدام</span>
                 </button>
               </div>

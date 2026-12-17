@@ -70,10 +70,10 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   permission === 'granted'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    ? 'bg-teal-50 text-teal-700 border border-teal-200'
                     : permission === 'denied'
                       ? 'bg-red-50 text-red-700 border border-red-200'
-                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-teal-50 text-teal-700 border border-teal-200'
                 }`}
               >
                 {permission === 'granted' ? (
@@ -103,7 +103,7 @@ export const NotificationsSheet: React.FC<NotificationsSheetProps> = ({
                 <button
                   type="button"
                   onClick={onRequestPermission}
-                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 active:scale-[0.98] transition-all whitespace-nowrap"
+                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all whitespace-nowrap"
                 >
                   تفعيل الإشعارات
                 </button>

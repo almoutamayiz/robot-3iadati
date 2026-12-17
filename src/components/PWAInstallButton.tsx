@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Share, PlusSquare, X } from 'lucide-react';
+import { Download, Share, PlusSquare, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
 export const PWAInstallButton: React.FC = () => {
@@ -17,7 +17,7 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        className="min-h-[40px] px-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 active:scale-[0.97] transition-all shrink-0"
+        className="min-h-[40px] px-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-teal-700 active:scale-[0.97] transition-all shrink-0"
         aria-label="تثبيت التطبيق"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
@@ -33,7 +33,7 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100/80 transition-colors shrink-0"
+          className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold flex items-center gap-1.5 hover:bg-teal-100/80 transition-colors shrink-0"
           aria-label="تثبيت التطبيق على آيفون"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
@@ -42,7 +42,7 @@ export const PWAInstallButton: React.FC = () => {
 
         {showIOSGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-            <div className="w-full max-w-sm rounded-3xl bg-white border border-emerald-100 p-5 shadow-xl text-right">
+            <div className="w-full max-w-sm rounded-3xl bg-white border border-teal-100 p-5 shadow-xl text-right">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <h3 className="text-sm font-extrabold text-slate-900">
                   تثبيت التطبيق على الهاتف
@@ -58,16 +58,16 @@ export const PWAInstallButton: React.FC = () => {
               </div>
 
               <div className="mt-4 space-y-3 text-xs text-slate-700 leading-relaxed">
-                <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-100">
-                  <Share className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-teal-50/70 border border-teal-100">
+                  <Share className="w-4 h-4 text-teal-700 shrink-0" />
                   <span>
-                    ١. اضغط على زر <strong className="text-slate-900">المشاركة</strong> في شريط متصفح Safari.
+                    1. اضغط على زر <strong className="text-slate-900">المشاركة</strong> في شريط متصفح Safari.
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-100">
-                  <PlusSquare className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-teal-50/70 border border-teal-100">
+                  <PlusSquare className="w-4 h-4 text-teal-700 shrink-0" />
                   <span>
-                    ٢. اختر <strong className="text-slate-900">إضافة إلى الشاشة الرئيسية</strong> ليفتح بملء الشاشة بدون شريط المتصفح.
+                    2. اختر <strong className="text-slate-900">إضافة إلى الشاشة الرئيسية</strong> ليفتح بملء الشاشة بدون شريط المتصفح.
                   </span>
                 </div>
               </div>
@@ -75,7 +75,7 @@ export const PWAInstallButton: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-4 w-full min-h-[40px] rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors"
+                className="mt-4 w-full min-h-[40px] rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 transition-colors"
               >
                 فهمت
               </button>
@@ -96,7 +96,7 @@ export const OfflineIndicator: React.FC = () => {
 
   return (
     <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-md whitespace-nowrap">
-      <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+      <WifiOff className="h-3.5 w-3.5 shrink-0" />
       <span>وضع عدم الاتصال</span>
     </div>
   );
